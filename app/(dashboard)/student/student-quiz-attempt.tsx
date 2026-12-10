@@ -47,14 +47,17 @@ const QUIZ_OBSERVER_JS = `
         observer.observe(document.querySelector('title') || document.head, { childList: true, subtree: true });
     } catch(e) {}
 
-    // Listen for clicks on "Finish review", "Submit all and finish", or links back to view.php after attempt
+    // Listen for clicks on "Finish review" or links back to view.php ONLY when already on review.php.
+    // Do NOT intercept "Submit all and finish" on summary.php — Moodle shows a confirmation modal
+    // and then POSTs to processattempt.php before redirecting to review.php. Closing early aborts submission!
     document.addEventListener('click', function(e) {
         var target = e.target;
         while (target && target !== document) {
             if (target.tagName === 'A' || target.tagName === 'BUTTON' || target.tagName === 'INPUT') {
                 var text = (target.innerText || target.value || target.title || '').toLowerCase();
                 var href = target.href || '';
-                if (text.includes('finish review') || text.includes('submit all and finish') || (href.includes('view.php') && (location.href.includes('review.php') || location.href.includes('attempt.php')))) {
+                var onReviewPage = location.href.toLowerCase().includes('review.php');
+                if (text.includes('finish review') || (onReviewPage && href.includes('view.php'))) {
                     window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'quiz_finish_clicked', url: location.href, href: href }));
                 }
             }
@@ -79,6 +82,11 @@ export default function StudentQuizAttempt() {
     const [canGoBack, setCanGoBack] = useState(false);
     const [isFinished, setIsFinished] = useState(false);
 
+    const initialDecodedUrl = url ? decodeURIComponent(url).replace(/&amp;/g, '&') : '';
+    const isReviewModeRef = useRef(
+        initialDecodedUrl.toLowerCase().includes('quiz_review.php') ||
+        initialDecodedUrl.toLowerCase().includes('review.php')
+    );
     const hasAttemptedRef = useRef(false);
     const hasCompletedRef = useRef(false);
     const autoCloseTimeoutRef = useRef<any>(null);
@@ -92,8 +100,9 @@ export default function StudentQuizAttempt() {
             hasAttemptedRef.current = true;
         }
 
-        // 2. Mark as review/completed if on review page and auto-return
-        if (u.includes("review.php")) {
+        // 2. When taking a quiz (not opened directly in review mode), landing on review.php
+        // confirms Moodle has finished submitting processattempt.php → auto-return to app.
+        if (u.includes("review.php") && !isReviewModeRef.current) {
             hasAttemptedRef.current = true;
             hasCompletedRef.current = true;
             setIsFinished(true);

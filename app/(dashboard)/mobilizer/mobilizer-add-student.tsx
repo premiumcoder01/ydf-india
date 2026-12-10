@@ -64,6 +64,10 @@ const formSchema = z.object({
     category: z.string().optional(),
     registering_as: z.string().optional(),
     village: z.string().optional(),
+    marital_status: z.string().optional(),
+    house_detail: z.string().optional(),
+    area: z.string().optional(),
+    pincode: z.string().optional(),
     block: z.string().optional(),
     district: z.string().optional(),
     whatsapp_number: z.string().optional(),
@@ -81,6 +85,8 @@ const formSchema = z.object({
     ifsc: z.string().optional(),
     accountholder: z.string().optional(),
     account_type: z.string().optional(),
+    kyc: z.string().optional(),
+    bank_branch: z.string().optional(),
     aadhar_number: z.string().optional(),
     income_cert_no: z.string().optional(),
     domicile_cert_no: z.string().optional(),
@@ -163,6 +169,10 @@ export default function MobilizerAddStudentScreen() {
     const PASSING_YEAR_12TH_OPTIONS = getOptionsByShortname('12th_passing_year').map((o: any) => o.label);
     const APPLICATION_TYPE_OPTIONS = getOptionsByShortname('application_type').map((o: any) => o.label);
     const COMPETITIVE_EXAM_OPTIONS = getOptionsByShortname('competitive_exam').map((o: any) => o.label);
+    const MARITAL_STATUS_FALLBACK = ["Select", "Married", "Single", "Widow", "Divorced", "Other"];
+    const dynamicMaritalStatus = getOptionsByShortname('marital_status').map((o: any) => o.label);
+    const MARITAL_STATUS_OPTIONS = dynamicMaritalStatus.length > 0 ? dynamicMaritalStatus : MARITAL_STATUS_FALLBACK;
+    const KYC_OPTIONS = getOptionsByShortname('kyc').map((o: any) => o.label);
 
     const [loading, setLoading] = useState(false);
 
@@ -322,6 +332,10 @@ export default function MobilizerAddStudentScreen() {
             country: "IN",
             address: "",
             village: "",
+            marital_status: "",
+            house_detail: "",
+            area: "",
+            pincode: "",
             block: "",
             institution: "",
             gender: "",
@@ -358,6 +372,8 @@ export default function MobilizerAddStudentScreen() {
             ifsc: "",
             accountholder: "",
             account_type: "",
+            kyc: "",
+            bank_branch: "",
             aadhar_number: "",
             income_cert_no: "",
             domicile_cert_no: "",
@@ -391,7 +407,8 @@ export default function MobilizerAddStudentScreen() {
 
     const handleSelect = (value: string) => {
         if (pickerConfig.field) {
-            setValue(pickerConfig.field, value, { shouldValidate: true });
+            const finalVal = value === "Select" ? "" : value;
+            setValue(pickerConfig.field, finalVal, { shouldValidate: true });
         }
         setPickerConfig((prev) => ({ ...prev, visible: false }));
     };
@@ -469,7 +486,11 @@ export default function MobilizerAddStudentScreen() {
             if (data.date_of_birth) customfields.push({ shortname: "date_of_birth", value: data.date_of_birth });
             if (data.address) customfields.push({ shortname: "address", value: data.address });
             if (data.district) customfields.push({ shortname: "district", value: data.district });
-            if (data.village) customfields.push({ shortname: "village", value: data.village });
+            if (data.village) customfields.push({ shortname: "Village", value: data.village });
+            if (data.marital_status && data.marital_status !== "Select") customfields.push({ shortname: "marital_status", value: data.marital_status });
+            if (data.house_detail) customfields.push({ shortname: "house_detail", value: data.house_detail });
+            if (data.area) customfields.push({ shortname: "area", value: data.area });
+            if (data.pincode) customfields.push({ shortname: "pincode", value: data.pincode });
             if (data.block) customfields.push({ shortname: "block", value: data.block });
             if (data.whatsapp_number) customfields.push({ shortname: "whatsapp_number", value: data.whatsapp_number });
             if (data.state) customfields.push({ shortname: "state", value: data.state });
@@ -521,6 +542,8 @@ export default function MobilizerAddStudentScreen() {
             if (data.ifsc) customfields.push({ shortname: "ifsc", value: data.ifsc.trim() });
             if (data.accountholder) customfields.push({ shortname: "accountholder", value: data.accountholder.trim() });
             if (data.account_type) customfields.push({ shortname: "account_type", value: data.account_type.trim() });
+            if (data.kyc && data.kyc !== "Select") customfields.push({ shortname: "kyc", value: data.kyc.trim() });
+            if (data.bank_branch) customfields.push({ shortname: "bank_branch", value: data.bank_branch.trim() });
             if (data.aadhar_number) customfields.push({ shortname: "aadhar_card", value: data.aadhar_number.trim() });
             if (data.income_cert_no) customfields.push({ shortname: "income_certificate", value: data.income_cert_no.trim() });
             if (data.domicile_cert_no) customfields.push({ shortname: "domicile_certificate", value: data.domicile_cert_no.trim() });
@@ -722,8 +745,29 @@ export default function MobilizerAddStudentScreen() {
                                 <Controller control={control} name="whatsapp_number" render={({ field: { onChange, value, onBlur } }) => (
                                     <CustomTextInput icon="logo-whatsapp" label="WhatsApp Number" placeholder="Secondary/WhatsApp phone" value={value || ""} onChangeText={onChange} onBlur={onBlur} keyboardType="number-pad" />
                                 )} />
+                                <Controller control={control} name="house_detail" render={({ field: { onChange, value, onBlur } }) => (
+                                    <CustomTextInput icon="home-outline" label="House Number / Name" placeholder="Enter House Number / Name" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                )} />
+                                <Controller control={control} name="area" render={({ field: { onChange, value, onBlur } }) => (
+                                    <CustomTextInput icon="map-outline" label="Area / Locality" placeholder="Enter Area / Locality" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                )} />
                                 <Controller control={control} name="village" render={({ field: { onChange, value, onBlur } }) => (
-                                    <CustomTextInput icon="home-outline" label="Village / City" placeholder="Village or city name" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                    <CustomTextInput icon="location-outline" label="Village / City / Town" placeholder="Village, city, or town name" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                )} />
+                                <Controller control={control} name="pincode" render={({ field: { onChange, value, onBlur } }) => (
+                                    <CustomTextInput
+                                        icon="pin-outline"
+                                        label="Pincode"
+                                        placeholder="Enter Pincode"
+                                        value={value || ""}
+                                        onChangeText={(text) => {
+                                            const numeric = text.replace(/[^0-9]/g, "");
+                                            if (numeric.length <= 6) onChange(numeric);
+                                        }}
+                                        onBlur={onBlur}
+                                        keyboardType="number-pad"
+                                        maxLength={6}
+                                    />
                                 )} />
                                 <Controller control={control} name="block" render={({ field: { onChange, value, onBlur } }) => (
                                     <CustomTextInput icon="navigate-outline" label="Block" placeholder="Block name" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
@@ -780,6 +824,13 @@ export default function MobilizerAddStudentScreen() {
                                     <TouchableOpacity onPress={() => openPicker("gender", "Select Gender", GENDER_OPTIONS)}>
                                         <View pointerEvents="none">
                                             <CustomTextInput icon="male-female-outline" label="Gender *" placeholder="Select Gender" value={value || ""} editable={false} onChangeText={() => { }} inputStyle={{ opacity: 1, fontWeight: "400" }} rightIcon="chevron-down" />
+                                        </View>
+                                    </TouchableOpacity>
+                                )} />
+                                <Controller control={control} name="marital_status" render={({ field: { value } }) => (
+                                    <TouchableOpacity onPress={() => openPicker("marital_status", "Select Marital Status", MARITAL_STATUS_OPTIONS)}>
+                                        <View pointerEvents="none">
+                                            <CustomTextInput icon="heart-outline" label="Marital Status" placeholder="Select Marital Status" value={value || ""} editable={false} onChangeText={() => { }} inputStyle={{ opacity: 1, fontWeight: "400" }} rightIcon="chevron-down" />
                                         </View>
                                     </TouchableOpacity>
                                 )} />
@@ -937,6 +988,22 @@ export default function MobilizerAddStudentScreen() {
                                         </View>
                                     </TouchableOpacity>
                                 )} />
+                                <Controller control={control} name="bank_branch" render={({ field: { onChange, value, onBlur } }) => (
+                                    <CustomTextInput icon="git-branch-outline" label="Bank Branch Name" placeholder="Enter Bank Branch Name" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                )} />
+                                {KYC_OPTIONS.length > 0 ? (
+                                    <Controller control={control} name="kyc" render={({ field: { value } }) => (
+                                        <TouchableOpacity onPress={() => openPicker("kyc", "KYC Status", KYC_OPTIONS)}>
+                                            <View pointerEvents="none">
+                                                <CustomTextInput icon="shield-checkmark-outline" label="KYC Status" placeholder="Select KYC Status" value={value || ""} editable={false} onChangeText={() => { }} inputStyle={{ opacity: 1 }} rightIcon="chevron-down" />
+                                            </View>
+                                        </TouchableOpacity>
+                                    )} />
+                                ) : (
+                                    <Controller control={control} name="kyc" render={({ field: { onChange, value, onBlur } }) => (
+                                        <CustomTextInput icon="shield-checkmark-outline" label="KYC Status" placeholder="Enter KYC Status" value={value || ""} onChangeText={onChange} onBlur={onBlur} />
+                                    )} />
+                                )}
                             </View>
                         </>
                     )}

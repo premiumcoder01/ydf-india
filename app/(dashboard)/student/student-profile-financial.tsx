@@ -1,6 +1,6 @@
 import { AppHeader, Button, CustomTextInput, Toast } from "@/components";
 import { useTheme } from "@/context/ThemeContext";
-import { getFinancialInfo, updateFinancialInfo } from "@/utils/api";
+import { getDropdownDefinitions, getFinancialInfo, updateFinancialInfo } from "@/utils/api";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
@@ -77,6 +77,8 @@ export default function StudentProfileFinancialScreen() {
         bankName: "",
         accountHolderName: "",
         accountType: "",
+        kyc: "",
+        bankBranch: "",
         updatedAt: "",
     });
 
@@ -87,8 +89,12 @@ export default function StudentProfileFinancialScreen() {
         bankName: "",
         accountHolderName: "",
         accountType: "",
+        kyc: "",
+        bankBranch: "",
     });
     const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+    const [kycOptions, setKycOptions] = useState<string[]>([]);
+    const [showKycPicker, setShowKycPicker] = useState(false);
 
     const [isLoadingProfile, setIsLoadingProfile] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -108,7 +114,18 @@ export default function StudentProfileFinancialScreen() {
                 if (authDataStr) {
                     const authData = JSON.parse(authDataStr);
                     if (authData.token) {
-                        const response = await getFinancialInfo(authData.token);
+                        const [response, dropdownRes] = await Promise.all([
+                            getFinancialInfo(authData.token),
+                            getDropdownDefinitions(authData.token),
+                        ]);
+                        if (dropdownRes.success && dropdownRes.data) {
+                            const kycField =
+                                dropdownRes.data.user_fields?.find((f: any) => f.shortname?.trim().toLowerCase() === "kyc") ||
+                                dropdownRes.data.course_fields?.find((f: any) => f.shortname?.trim().toLowerCase() === "kyc");
+                            if (kycField && Array.isArray(kycField.options) && kycField.options.length > 0) {
+                                setKycOptions(kycField.options.map((o: any) => o.label));
+                            }
+                        }
                         if (response.success && response.data) {
                             const data = response.data;
                             setFinancialInfo({
@@ -117,6 +134,8 @@ export default function StudentProfileFinancialScreen() {
                                 bankName: data.bank_name || "",
                                 accountHolderName: data.accountholder || "",
                                 accountType: data.account_type || "",
+                                kyc: data.kyc && String(data.kyc).toLowerCase() !== "select" ? data.kyc : "",
+                                bankBranch: data.bank_branch || "",
                                 updatedAt: data.updated_at || "",
                             });
                         }
@@ -139,6 +158,8 @@ export default function StudentProfileFinancialScreen() {
             bankName: financialInfo.bankName,
             accountHolderName: financialInfo.accountHolderName,
             accountType: financialInfo.accountType,
+            kyc: financialInfo.kyc,
+            bankBranch: financialInfo.bankBranch,
         });
         setValidationErrors({});
         setIsEditModalVisible(true);
@@ -224,7 +245,9 @@ export default function StudentProfileFinancialScreen() {
                 bank_name: editForm.bankName,
                 account_number: editForm.bankAccountNo,
                 account_type: editForm.accountType,
-                ifsc: editForm.ifscCode
+                ifsc: editForm.ifscCode,
+                kyc: editForm.kyc === "Select" ? "" : editForm.kyc,
+                bank_branch: editForm.bankBranch,
             };
 
             const response = await updateFinancialInfo(authData.token, apiParams);
@@ -368,6 +391,22 @@ export default function StudentProfileFinancialScreen() {
                         </AnimatedRN.View>
 
                         <AnimatedRN.View entering={FadeInUp.delay(400).duration(800).springify()} style={styles.infoSection}>
+                            {(financialInfo.bankBranch || financialInfo.kyc) ? (
+                                <View style={[styles.premiumNotice, { backgroundColor: isDark ? 'rgba(30, 41, 59, 0.4)' : '#FFFFFF', borderColor: isDark ? colors.border : '#E2E8F0', marginBottom: 14, flexDirection: 'column', gap: 10 }]}>
+                                    {financialInfo.bankBranch ? (
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <Text style={{ fontSize: 13, color: colors.textSecondary, fontWeight: '500' }}>Bank Branch Name</Text>
+                                            <Text style={{ fontSize: 14, color: colors.text, fontWeight: '700' }}>{financialInfo.bankBranch}</Text>
+                                        </View>
+                                    ) : null}
+                                    {financialInfo.kyc ? (
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <Text style={{ fontSize: 13, color: colors.textSecondary, fontWeight: '500' }}>KYC Status</Text>
+                                            <Text style={{ fontSize: 14, color: colors.text, fontWeight: '700' }}>{financialInfo.kyc}</Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                            ) : null}
                             <View style={[styles.premiumNotice, { backgroundColor: isDark ? 'rgba(30, 41, 59, 0.4)' : '#FFFFFF', borderColor: isDark ? colors.border : '#E2E8F0' }]}>
                                 <View style={[styles.noticeIcon, { backgroundColor: isDark ? '#1D4ED8' : '#DBEAFE' }]}>
                                     <Ionicons name="information-circle" size={22} color={isDark ? '#fff' : '#2563EB'} />
@@ -454,6 +493,37 @@ export default function StudentProfileFinancialScreen() {
                             placeholder="e.g. SBIN0001234"
                             maxLength={11}
                         />
+                        <CustomTextInput
+                            label="Bank Branch Name"
+                            value={editForm.bankBranch}
+                            onChangeText={(val: string) => handleEditChange("bankBranch", val)}
+                            style={styles.input}
+                            placeholder="Enter bank branch name"
+                        />
+                        {kycOptions.length > 0 ? (
+                            <TouchableOpacity onPress={() => setShowKycPicker(true)} activeOpacity={0.7}>
+                                <View pointerEvents="none">
+                                    <CustomTextInput
+                                        label="KYC Status"
+                                        value={editForm.kyc}
+                                        onChangeText={() => {}}
+                                        editable={false}
+                                        style={styles.input}
+                                        inputStyle={{ opacity: 1 }}
+                                        rightIcon="chevron-down"
+                                        placeholder="Select KYC Status"
+                                    />
+                                </View>
+                            </TouchableOpacity>
+                        ) : (
+                            <CustomTextInput
+                                label="KYC Status"
+                                value={editForm.kyc}
+                                onChangeText={(val: string) => handleEditChange("kyc", val)}
+                                style={styles.input}
+                                placeholder="Enter KYC status"
+                            />
+                        )}
 
                         {/* Info Card */}
                         <View style={[styles.infoCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFF3CD', borderColor: isDark ? colors.border : '#FFC107', marginTop: 10 }]}>
@@ -482,6 +552,43 @@ export default function StudentProfileFinancialScreen() {
                         />
                     </View>
                 </View>
+            </Modal>
+
+            <Modal
+                visible={showKycPicker}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setShowKycPicker(false)}
+            >
+                <TouchableOpacity
+                    style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 }}
+                    activeOpacity={1}
+                    onPress={() => setShowKycPicker(false)}
+                >
+                    <View style={{ backgroundColor: isDark ? "#1E293B" : "#FFFFFF", borderRadius: 16, maxHeight: "60%", overflow: "hidden" }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 18, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                            <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>Select KYC Status</Text>
+                            <TouchableOpacity onPress={() => setShowKycPicker(false)}>
+                                <Ionicons name="close" size={22} color={colors.text} />
+                            </TouchableOpacity>
+                        </View>
+                        <ScrollView>
+                            {kycOptions.map((opt) => (
+                                <TouchableOpacity
+                                    key={opt}
+                                    style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+                                    onPress={() => {
+                                        handleEditChange("kyc", opt === "Select" ? "" : opt);
+                                        setShowKycPicker(false);
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 15, color: colors.text, fontWeight: editForm.kyc === opt ? "700" : "500" }}>{opt}</Text>
+                                    {editForm.kyc === opt && <Ionicons name="checkmark" size={20} color={colors.primary} />}
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
+                </TouchableOpacity>
             </Modal>
 
 
