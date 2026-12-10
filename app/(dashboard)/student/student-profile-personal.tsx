@@ -36,16 +36,17 @@ export default function StudentProfilePersonalScreen() {
 
   const getOptionsByShortname = useCallback((shortname: string) => {
     if (!dropdownData) return [];
+    const targetLower = shortname.trim().toLowerCase();
 
     // Search in course_fields
     const courseField = dropdownData.course_fields?.find(
-      (field: any) => field.shortname === shortname || field.shortname.trim() === shortname.trim()
+      (field: any) => field.shortname === shortname || field.shortname.trim().toLowerCase() === targetLower
     );
     if (courseField) return courseField.options;
 
     // Search in user_fields
     const userField = dropdownData.user_fields?.find(
-      (field: any) => field.shortname === shortname || field.shortname.trim() === shortname.trim()
+      (field: any) => field.shortname === shortname || field.shortname.trim().toLowerCase() === targetLower
     );
     if (userField) return userField.options;
 
@@ -72,6 +73,9 @@ export default function StudentProfilePersonalScreen() {
   const APPLICATION_TYPE_OPTIONS = getOptionsByShortname('application_type').map(o => o.label);
   const COMPETITIVE_EXAM_OPTIONS = getOptionsByShortname('competitive_exam').map(o => o.label);
   const COMPETITIVE_EXAM_NAME_OPTIONS = getOptionsByShortname('competitive_exam_name').map(o => o.label);
+  const MARITAL_STATUS_FALLBACK = ["Select", "Married", "Single", "Widow", "Divorced", "Other"];
+  const dynamicMaritalStatusOptions = getOptionsByShortname('marital_status').map(o => o.label);
+  const MARITAL_STATUS_OPTIONS = dynamicMaritalStatusOptions.length > 0 ? dynamicMaritalStatusOptions : MARITAL_STATUS_FALLBACK;
 
   const [personalInfo, setPersonalInfo] = useState({
     // General / Personal
@@ -116,6 +120,10 @@ export default function StudentProfilePersonalScreen() {
     competitive_exam: "",
     competitive_exam_name: "",
     village: "",
+    maritalStatus: "",
+    houseDetail: "",
+    area: "",
+    pincode: "",
     whatsapp_number: "",
     block: "",
   });
@@ -154,6 +162,7 @@ export default function StudentProfilePersonalScreen() {
   const [showApplicationTypePicker, setShowApplicationTypePicker] = useState(false);
   const [showCompetitiveExamPicker, setShowCompetitiveExamPicker] = useState(false);
   const [showCompetitiveExamNamePicker, setShowCompetitiveExamNamePicker] = useState(false);
+  const [showMaritalStatusPicker, setShowMaritalStatusPicker] = useState(false);
 
 
 
@@ -239,6 +248,13 @@ export default function StudentProfilePersonalScreen() {
               competitive_exam: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'competitive_exam')?.value || prev.competitive_exam,
               competitive_exam_name: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'competitive_exam_name')?.value || prev.competitive_exam_name,
               village: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'village')?.value || prev.village,
+              maritalStatus: (() => {
+                const val = user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'marital_status')?.value || "";
+                return val.toLowerCase() === 'select' ? "" : val;
+              })() || prev.maritalStatus,
+              houseDetail: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'house_detail')?.value || prev.houseDetail,
+              area: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'area')?.value || prev.area,
+              pincode: user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'pincode')?.value || prev.pincode,
               whatsapp_number: (() => {
                 const val = user.customfields?.find((f: any) => f.shortname.toLowerCase() === 'whatsapp_number')?.value || "";
                 return val.replace(/<[^>]*>/g, '').trim();
@@ -958,12 +974,46 @@ export default function StudentProfilePersonalScreen() {
                 </View>
               </View>
               <CustomTextInput
-                label="Village / City"
+                label="House Number / Name"
+                value={personalInfo.houseDetail}
+                onChangeText={(val) => handlePersonalInfoChange("houseDetail", val)}
+                style={styles.input}
+                placeholder="Enter House Number / Name"
+                icon="home-outline"
+                iconColor="#059669" mainStyle={{ marginBottom: 0 }}
+              />
+              <CustomTextInput
+                label="Area / Locality"
+                value={personalInfo.area}
+                onChangeText={(val) => handlePersonalInfoChange("area", val)}
+                style={styles.input}
+                placeholder="Enter Area / Locality"
+                icon="map-outline"
+                iconColor="#059669" mainStyle={{ marginBottom: 0 }}
+              />
+              <CustomTextInput
+                label="Village / City / Town"
                 value={personalInfo.village}
                 onChangeText={(val) => handlePersonalInfoChange("village", val)}
                 style={styles.input}
-                placeholder="Enter Village Name"
+                placeholder="Enter Village / City / Town"
                 icon="location-outline"
+                iconColor="#059669" mainStyle={{ marginBottom: 0 }}
+              />
+              <CustomTextInput
+                label="Pincode"
+                value={personalInfo.pincode}
+                onChangeText={(val) => {
+                  const numeric = val.replace(/[^0-9]/g, "");
+                  if (numeric.length <= 6) {
+                    handlePersonalInfoChange("pincode", numeric);
+                  }
+                }}
+                style={styles.input}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="Enter Pincode"
+                icon="pin-outline"
                 iconColor="#059669" mainStyle={{ marginBottom: 0 }}
               />
               <CustomTextInput
@@ -1075,6 +1125,15 @@ export default function StudentProfilePersonalScreen() {
                 iconColor="#059669"
                 onPress={() => setShowGenderPicker(true)}
                 error={validationErrors.gender}
+              />
+
+              <PickerRow
+                label="Marital Status"
+                value={personalInfo.maritalStatus}
+                placeholder="Select Marital Status"
+                icon="heart-outline"
+                iconColor="#059669"
+                onPress={() => setShowMaritalStatusPicker(true)}
               />
 
               <PickerRow
@@ -1573,6 +1632,18 @@ export default function StudentProfilePersonalScreen() {
         onSelect={(val: string) => {
           handlePersonalInfoChange("competitive_exam_name", val);
           setShowCompetitiveExamNamePicker(false);
+        }}
+      />
+
+      <SelectionModal
+        visible={showMaritalStatusPicker}
+        onClose={() => setShowMaritalStatusPicker(false)}
+        title="Select Marital Status"
+        options={MARITAL_STATUS_OPTIONS}
+        selected={personalInfo.maritalStatus}
+        onSelect={(val: string) => {
+          handlePersonalInfoChange("maritalStatus", val === "Select" ? "" : val);
+          setShowMaritalStatusPicker(false);
         }}
       />
 

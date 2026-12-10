@@ -2017,7 +2017,19 @@ export const updateUserProfile = async (
     // addCustomField('12th_marks', `<p dir="ltr" style="text-align:left;">${profileData.marks12}</p>`);
 
     if (profileData.village !== undefined) {
-      addCustomField('village', profileData.village);
+      addCustomField('Village', profileData.village);
+    }
+    if (profileData.maritalStatus !== undefined) {
+      addCustomField('marital_status', profileData.maritalStatus === 'Select' ? '' : profileData.maritalStatus);
+    }
+    if (profileData.houseDetail !== undefined) {
+      addCustomField('house_detail', profileData.houseDetail);
+    }
+    if (profileData.area !== undefined) {
+      addCustomField('area', profileData.area);
+    }
+    if (profileData.pincode !== undefined) {
+      addCustomField('pincode', profileData.pincode);
     }
     if (profileData.block !== undefined) {
       addCustomField('block', profileData.block);
@@ -2800,6 +2812,8 @@ export const updateFinancialInfo = async (
     account_number: string;
     ifsc: string;
     account_type: string;
+    kyc?: string;
+    bank_branch?: string;
   }
 ): Promise<ApiResponse> => {
   try {
@@ -2816,6 +2830,12 @@ export const updateFinancialInfo = async (
     urlObj.searchParams.append("account_number", params.account_number);
     urlObj.searchParams.append("ifsc", params.ifsc);
     urlObj.searchParams.append("account_type", params.account_type);
+    if (params.kyc !== undefined) {
+      urlObj.searchParams.append("kyc", params.kyc);
+    }
+    if (params.bank_branch !== undefined) {
+      urlObj.searchParams.append("bank_branch", params.bank_branch);
+    }
 
     const finalUrl = urlObj.toString();
     console.log("Update Financial Info URL:", finalUrl);

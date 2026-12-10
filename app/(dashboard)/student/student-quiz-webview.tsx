@@ -119,7 +119,7 @@ export default function StudentQuizWebView() {
         } finally {
             setLoading(false);
         }
-    }, [cmid]);
+    }, [cmid, studentId]);
 
     useFocusEffect(
         useCallback(() => {
@@ -310,6 +310,7 @@ export default function StudentQuizWebView() {
     const getButtonLabel = () => {
         if (accessInfo?.isfinished) return 'Review Quiz';
         if (inProgressAttempt) return 'Continue Attempt';
+        if (finishedAttempts.length > 0) return 'Re-attempt Quiz';
         return 'Start Quiz Attempt';
     };
     const buttonDisabled =
@@ -351,7 +352,7 @@ export default function StudentQuizWebView() {
                         {/* Status + End time row */}
                         <View style={styles.metaRow}>
                             {/* Status badge */}
-                            {accessInfo?.isfinished ? (
+                            {(accessInfo?.isfinished || (finishedAttempts.length > 0 && !inProgressAttempt)) ? (
                                 <View style={[styles.badge, { backgroundColor: '#DCFCE7' }]}>
                                     <Ionicons name="checkmark-circle" size={14} color="#166534" />
                                     <Text style={[styles.badgeText, { color: '#166534' }]}>Completed</Text>
