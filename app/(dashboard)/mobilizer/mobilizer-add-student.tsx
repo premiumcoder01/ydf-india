@@ -184,23 +184,97 @@ export default function MobilizerAddStudentScreen() {
     const fetchDigiLockerFiles = async (accessToken: string, folderId: string = "") => {
         setDigilockerLoading(true);
         try {
-            const url = folderId 
-                ? `https://digilocker.meripehchaan.gov.in/public/oauth2/1/files/${folderId}`
-                : "https://digilocker.meripehchaan.gov.in/public/oauth2/1/files";
+            const allItems: any[] = [];
+            let fetchError: string | null = null;
 
-            const response = await fetch(url, {
-                method: "GET",
-                headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                    "Content-Type": "application/json",
-                },
-            });
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result?.error_description || result?.error || "Failed to fetch DigiLocker files");
+            // 1. Fetch Issued Documents first if at root
+            if (!folderId) {
+                try {
+                    const issuedUrl = "https://digilocker.meripehchaan.gov.in/public/oauth2/2/files/issued";
+                    const issuedRes = await fetch(issuedUrl, {
+                        method: "GET",
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`,
+                            "Content-Type": "application/json",
+                        },
+                    });
+                    const issuedResult = await issuedRes.json();
+                    if (issuedRes.ok) {
+                        const rawItems = issuedResult?.items || issuedResult?.data?.items || (Array.isArray(issuedResult) ? issuedResult : []);
+                        if (Array.isArray(rawItems)) {
+                            const formatted = rawItems.map((item: any) => {
+                                let resolvedMime = "application/pdf";
+                                if (Array.isArray(item.mime)) {
+                                    if (item.mime.some((m: string) => typeof m === "string" && m.toLowerCase().includes("pdf"))) {
+                                        resolvedMime = "application/pdf";
+                                    } else {
+                                        const img = item.mime.find((m: string) => typeof m === "string" && m.toLowerCase().startsWith("image/"));
+                                        resolvedMime = img || item.mime[0] || "application/pdf";
+                                    }
+                                } else if (typeof item.mime === "string" && item.mime) {
+                                    resolvedMime = item.mime;
+                                }
+
+                                let cleanName = item.name || item.description || "Issued Document";
+                                if (resolvedMime === "application/pdf" && !cleanName.toLowerCase().endsWith(".pdf")) {
+                                    cleanName += ".pdf";
+                                }
+
+                                return {
+                                    type: (item.type === "dir" ? "dir" : "file"),
+                                    name: cleanName,
+                                    mime: resolvedMime,
+                                    uri: item.uri,
+                                    date: item.date,
+                                    size: item.size || 0,
+                                    issuer: item.issuer || item.issuerid || "",
+                                    description: item.description || "",
+                                    doctype: item.doctype,
+                                };
+                            });
+                            allItems.push(...formatted);
+                        }
+                    } else {
+                        fetchError = issuedResult?.error_description || issuedResult?.error;
+                    }
+                } catch (err) {
+                    console.warn("Failed to fetch issued docs:", err);
+                }
             }
-            const items = Array.isArray(result?.items) ? result.items : [];
-            setDigilockerFiles(items);
+
+            // 2. Fetch Uploaded/Drive Files
+            try {
+                const filesUrl = folderId 
+                    ? `https://digilocker.meripehchaan.gov.in/public/oauth2/1/files/${folderId}`
+                    : "https://digilocker.meripehchaan.gov.in/public/oauth2/1/files";
+
+                const filesRes = await fetch(filesUrl, {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        "Content-Type": "application/json",
+                    },
+                });
+                const filesResult = await filesRes.json();
+                if (filesRes.ok) {
+                    const rawItems = filesResult?.items || filesResult?.data?.items || (Array.isArray(filesResult) ? filesResult : []);
+                    if (Array.isArray(rawItems)) {
+                        allItems.push(...rawItems);
+                    }
+                } else if (!fetchError) {
+                    fetchError = filesResult?.error_description || filesResult?.error;
+                }
+            } catch (err) {
+                console.warn("Failed to fetch uploaded files:", err);
+            }
+
+            if (allItems.length > 0) {
+                setDigilockerFiles(allItems);
+            } else if (fetchError) {
+                throw new Error(fetchError);
+            } else {
+                setDigilockerFiles([]);
+            }
         } catch (e: any) {
             Alert.alert("Error", e.message || "Failed to fetch DigiLocker files");
         } finally {

@@ -32,9 +32,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 let SafePdfComponent: any = null;
 try {
-  if (NativeModules.RNPDFView || NativeModules.RNBlobUtil) {
-    SafePdfComponent = require("react-native-pdf").default;
-  }
+  SafePdfComponent = require("react-native-pdf").default;
 } catch (e) {
   console.warn("Native PDF module not available:", e);
 }
@@ -269,42 +267,130 @@ export default function DocumentUploadScreen() {
   const fetchDigiLockerFiles = async (accessToken: string, folderId: string = "") => {
     setDigilockerLoading(true);
     try {
-      const url = folderId 
-        ? `https://digilocker.meripehchaan.gov.in/public/oauth2/1/files/${folderId}`
-        : "https://digilocker.meripehchaan.gov.in/public/oauth2/1/files";
+      const allItems: DigiLockerFileItem[] = [];
+      let fetchError: string | null = null;
 
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-      });
-      const result = await response.json();
-      console.log(result, "digicloker ka response");
-      if (!response.ok) {
-        throw new Error(result?.error_description || result?.error || "Failed to fetch DigiLocker files");
+      // 1. If at root, fetch official Issued Documents first (marksheets, certificates, Aadhaar, etc.)
+      if (!folderId) {
+        try {
+          const issuedUrl = "https://digilocker.meripehchaan.gov.in/public/oauth2/2/files/issued";
+          const issuedRes = await fetch(issuedUrl, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+          });
+          const issuedResult = await issuedRes.json();
+          console.log(issuedResult, "digilocker issued documents response");
+
+          if (issuedRes.ok) {
+            const rawItems = issuedResult?.items || issuedResult?.data?.items || (Array.isArray(issuedResult) ? issuedResult : []);
+            if (Array.isArray(rawItems)) {
+              const formatted: DigiLockerFileItem[] = rawItems.map((item: any) => {
+                let resolvedMime = "application/pdf";
+                if (Array.isArray(item.mime)) {
+                  if (item.mime.some((m: string) => typeof m === "string" && m.toLowerCase().includes("pdf"))) {
+                    resolvedMime = "application/pdf";
+                  } else {
+                    const img = item.mime.find((m: string) => typeof m === "string" && m.toLowerCase().startsWith("image/"));
+                    resolvedMime = img || item.mime[0] || "application/pdf";
+                  }
+                } else if (typeof item.mime === "string" && item.mime) {
+                  resolvedMime = item.mime;
+                }
+
+                let cleanName = item.name || item.description || "Issued Document";
+                if (resolvedMime === "application/pdf" && !cleanName.toLowerCase().endsWith(".pdf")) {
+                  cleanName += ".pdf";
+                }
+
+                return {
+                  type: (item.type === "dir" ? "dir" : "file") as "file" | "dir",
+                  name: cleanName,
+                  mime: resolvedMime,
+                  uri: item.uri,
+                  date: item.date,
+                  size: item.size || 0,
+                  issuer: item.issuer || item.issuerid || "",
+                  description: item.description || "",
+                  doctype: item.doctype,
+                };
+              });
+              allItems.push(...formatted);
+            }
+          } else {
+            console.warn("DigiLocker issued docs warning:", issuedResult?.error_description || issuedResult?.error);
+            fetchError = issuedResult?.error_description || issuedResult?.error;
+          }
+        } catch (err) {
+          console.warn("Failed to fetch issued docs:", err);
+        }
       }
-      const items = Array.isArray(result?.items) ? result.items : [];
-      setDigilockerFiles(items);
+
+      // 2. Fetch Uploaded / Drive Files (or specific folder if navigating)
+      try {
+        const filesUrl = folderId 
+          ? `https://digilocker.meripehchaan.gov.in/public/oauth2/1/files/${folderId}`
+          : "https://digilocker.meripehchaan.gov.in/public/oauth2/1/files";
+
+        const filesRes = await fetch(filesUrl, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+        });
+        const filesResult = await filesRes.json();
+        console.log(filesResult, "digilocker uploaded files response");
+
+        if (filesRes.ok) {
+          const rawItems = filesResult?.items || filesResult?.data?.items || (Array.isArray(filesResult) ? filesResult : []);
+          if (Array.isArray(rawItems)) {
+            allItems.push(...rawItems);
+          }
+        } else {
+          console.warn("DigiLocker uploaded files warning:", filesResult?.error_description || filesResult?.error);
+          if (!fetchError) {
+            fetchError = filesResult?.error_description || filesResult?.error;
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to fetch uploaded files:", err);
+      }
+
+      if (allItems.length > 0) {
+        setDigilockerFiles(allItems);
+      } else if (fetchError) {
+        throw new Error(fetchError);
+      } else {
+        setDigilockerFiles([]);
+      }
     } finally {
       setDigilockerLoading(false);
     }
   };
-
-
 
   const downloadDigiLockerFile = async (file: DigiLockerFileItem) => {
     if (!digilockerAccessToken) {
       throw new Error("DigiLocker access token missing.");
     }
     const downloadUrl = `https://digilocker.meripehchaan.gov.in/public/oauth2/1/file/${file.uri}`;
-    const filePath = FileSystem.documentDirectory + file.name;
+    const cleanName = (file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const isPdf = file.mime?.includes("pdf") || !cleanName.match(/\.(png|jpe?g|gif|webp)$/i);
+    const fileName = isPdf && !cleanName.toLowerCase().endsWith(".pdf")
+      ? `${cleanName}.pdf`
+      : cleanName;
+    const filePath = FileSystem.documentDirectory + fileName;
+
+    console.log("Downloading DigiLocker file:", { downloadUrl, filePath });
     const result = await FileSystem.downloadAsync(downloadUrl, filePath, {
       headers: {
         Authorization: `Bearer ${digilockerAccessToken}`,
+        Accept: isPdf ? "application/pdf, application/octet-stream, */*" : "*/*",
       },
     });
+    console.log("Download result status:", result.status, "uri:", result.uri);
     return result.uri;
   };
 
@@ -328,10 +414,15 @@ export default function DocumentUploadScreen() {
       setDownloadingUri(file.uri);
       const localUri = await downloadDigiLockerFile(file);
       let displayName = file.name;
-      if (file.mime === "application/pdf" && !displayName.toLowerCase().endsWith(".pdf")) {
+      const isPdf = file.mime === "application/pdf" || (!file.mime?.startsWith("image/") && !displayName.toLowerCase().endsWith(".pdf"));
+      if (isPdf && !displayName.toLowerCase().endsWith(".pdf")) {
         displayName += ".pdf";
       }
-      const nextPreview = { uri: localUri, mime: file.mime, name: displayName };
+      const nextPreview = { 
+        uri: localUri, 
+        mime: isPdf ? "application/pdf" : file.mime, 
+        name: displayName 
+      };
       setPreviewFile(nextPreview);
       setPreviewVisible(true);
       console.log("Preview file set:", nextPreview);
@@ -696,11 +787,22 @@ export default function DocumentUploadScreen() {
               <View style={[styles.previewBody, { backgroundColor: isDark ? "#101114" : "#F5F6FA" }]}>
                 <View style={[styles.previewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   {SafePdfComponent ? (
-                    <SafePdfComponent source={{ uri: previewFile.uri }} style={styles.previewPdf} />
+                    <SafePdfComponent 
+                      source={{ uri: previewFile.uri }} 
+                      style={styles.previewPdf}
+                      onError={(err: any) => console.warn("SafePdfComponent error:", err)}
+                    />
                   ) : (
                     <WebView
                       source={{ uri: previewFile.uri.startsWith('http') ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(previewFile.uri)}` : previewFile.uri }}
                       style={styles.previewPdf}
+                      originWhitelist={['*']}
+                      allowFileAccess={true}
+                      allowFileAccessFromFileURLs={true}
+                      allowUniversalAccessFromFileURLs={true}
+                      allowingReadAccessToURL={previewFile.uri}
+                      javaScriptEnabled={true}
+                      domStorageEnabled={true}
                     />
                   )}
                 </View>
