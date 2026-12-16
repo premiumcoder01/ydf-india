@@ -501,6 +501,17 @@ export default function SignInScreen() {
             </View>
           </View>
 
+          {/* Back Office Operations Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/back-office-operations" as any)}
+            style={styles.backOfficeBtn}
+          >
+            <Ionicons name="briefcase-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>Back Office Operations</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
           {/* Sign Up Link */}
           <View style={styles.signUpContainer}>
             <Text style={styles.signUpQuestion}>New here?</Text>
@@ -749,7 +760,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
-    marginTop: 24,
+    marginTop: 16,
+  },
+  backOfficeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 22,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    borderWidth: 1.5,
+    borderColor: "rgba(51, 51, 51, 0.25)",
+    shadowColor: "#333",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  backOfficeBtnText: {
+    color: "#333",
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   signUpQuestion: {
     color: "rgba(51, 51, 51, 0.7)",

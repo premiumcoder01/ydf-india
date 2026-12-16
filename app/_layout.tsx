@@ -28,6 +28,17 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/application-reviewer" options={{ title: "Application Reviewer Dashboard" }} />
         <Stack.Screen name="(dashboard)/scholarship-provider" options={{ title: "Scholarship Provider Dashboard" }} />
         <Stack.Screen name="(dashboard)/student-dashboard" options={{ title: "Student Dashboard" }} />
+        <Stack.Screen name="(dashboard)/back-office-operations" options={{ title: "Back Office Operations" }} />
+
+        {/* Back Office Operations Screens */}
+        <Stack.Screen name="(dashboard)/back-office/applications" options={{ title: "Application Queue" }} />
+        <Stack.Screen name="(dashboard)/back-office/documents" options={{ title: "Document Verification" }} />
+        <Stack.Screen name="(dashboard)/back-office/mobilizer-kyc" options={{ title: "Mobilizer KYC" }} />
+        <Stack.Screen name="(dashboard)/back-office/duplicates" options={{ title: "Duplicate Screening" }} />
+        <Stack.Screen name="(dashboard)/back-office/bulk-operations" options={{ title: "Bulk Operations" }} />
+        <Stack.Screen name="(dashboard)/back-office/renewals" options={{ title: "Renewals & Doc Expiry" }} />
+        <Stack.Screen name="(dashboard)/back-office/reports" options={{ title: "Reports & Audit" }} />
+        <Stack.Screen name="(dashboard)/back-office/profile" options={{ title: "Profile & Permissions" }} />
 
         {/* Student Module Screens */}
         <Stack.Screen name="(dashboard)/student/student-scholarship-listing" options={{ title: "Browse Scholarships" }} />
