@@ -40,6 +40,47 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/back-office/reports" options={{ title: "Reports & Audit" }} />
         <Stack.Screen name="(dashboard)/back-office/profile" options={{ title: "Profile & Permissions" }} />
 
+        {/* Field Outreach Operations Screens */}
+        <Stack.Screen name="(dashboard)/field-outreach-operations" options={{ title: "Field Outreach Operations" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/mobilizers" options={{ title: "Mobilizer Network" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/students" options={{ title: "Field Student Onboarding" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/follow-ups" options={{ title: "Document Follow-ups" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/bulk-intake" options={{ title: "Bulk Field Intake" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/reports" options={{ title: "Outreach Reports & KPIs" }} />
+        <Stack.Screen name="(dashboard)/field-outreach/profile" options={{ title: "Profile & Permissions" }} />
+
+        {/* M&E / Program Lead Screens */}
+        <Stack.Screen name="(dashboard)/me-dashboard" options={{ title: "M&E / Program Lead" }} />
+        <Stack.Screen name="(dashboard)/me/approvals" options={{ title: "Stage 4: M&E Queue" }} />
+        <Stack.Screen name="(dashboard)/me/impact" options={{ title: "Cohort & Impact Analytics" }} />
+        <Stack.Screen name="(dashboard)/me/renewals" options={{ title: "Renewal & Continuation" }} />
+        <Stack.Screen name="(dashboard)/me/reports" options={{ title: "Impact Reports & Exports" }} />
+        <Stack.Screen name="(dashboard)/me/profile" options={{ title: "Profile & Permissions" }} />
+
+        {/* Finance Screens */}
+        <Stack.Screen name="(dashboard)/finance-dashboard" options={{ title: "Finance Console" }} />
+        <Stack.Screen name="(dashboard)/finance/penny-drop" options={{ title: "₹1 Penny-Drop Check" }} />
+        <Stack.Screen name="(dashboard)/finance/disbursements" options={{ title: "Batch Disbursement" }} />
+        <Stack.Screen name="(dashboard)/finance/claims" options={{ title: "Multi-Installment Claims" }} />
+        <Stack.Screen name="(dashboard)/finance/reconciliation" options={{ title: "Bank & API Reconciliation" }} />
+        <Stack.Screen name="(dashboard)/finance/reports" options={{ title: "Financial Reports" }} />
+        <Stack.Screen name="(dashboard)/finance/profile" options={{ title: "Profile & Permissions" }} />
+
+        {/* Alumni Screens */}
+        <Stack.Screen name="(dashboard)/alumni-dashboard" options={{ title: "Alumni Portal" }} />
+        <Stack.Screen name="(dashboard)/alumni/scholarship-history" options={{ title: "Linked Scholarship History" }} />
+        <Stack.Screen name="(dashboard)/alumni/events" options={{ title: "Events & Webinars Board" }} />
+        <Stack.Screen name="(dashboard)/alumni/volunteering" options={{ title: "Volunteering Points Ledger" }} />
+        <Stack.Screen name="(dashboard)/alumni/profile" options={{ title: "Alumni Profile" }} />
+
+        {/* Support Role Screens */}
+        <Stack.Screen name="(dashboard)/support-dashboard" options={{ title: "Support Console" }} />
+        <Stack.Screen name="(dashboard)/support/tickets" options={{ title: "All Support Tickets" }} />
+        <Stack.Screen name="(dashboard)/support/handovers" options={{ title: "Chatbot Human Handovers" }} />
+        <Stack.Screen name="(dashboard)/support/calls" options={{ title: "Helpline & Call Logs" }} />
+        <Stack.Screen name="(dashboard)/support/notifications" options={{ title: "Message Delivery Logs" }} />
+        <Stack.Screen name="(dashboard)/support/profile" options={{ title: "Profile & Permissions" }} />
+
         {/* Student Module Screens */}
         <Stack.Screen name="(dashboard)/student/student-scholarship-listing" options={{ title: "Browse Scholarships" }} />
         <Stack.Screen name="(dashboard)/student/student-scholarship-details" options={{ title: "Scholarship Details" }} />

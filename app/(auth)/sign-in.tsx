@@ -512,6 +512,61 @@ export default function SignInScreen() {
             <Ionicons name="arrow-forward" size={16} color="#333" />
           </TouchableOpacity>
 
+          {/* Field Outreach Operations Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/field-outreach-operations" as any)}
+            style={[styles.backOfficeBtn, { marginTop: 10 }]}
+          >
+            <Ionicons name="compass-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>Field Outreach Operations</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
+          {/* M&E (Monitoring & Evaluation) Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/me-dashboard" as any)}
+            style={[styles.backOfficeBtn, { marginTop: 10 }]}
+          >
+            <Ionicons name="analytics-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>M&E (Program Lead)</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
+          {/* Finance Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/finance-dashboard" as any)}
+            style={[styles.backOfficeBtn, { marginTop: 10 }]}
+          >
+            <Ionicons name="wallet-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>Finance</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
+          {/* Alumni Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/alumni-dashboard" as any)}
+            style={[styles.backOfficeBtn, { marginTop: 10 }]}
+          >
+            <Ionicons name="ribbon-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>Alumni</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
+          {/* Support Roles Quick Entry */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(dashboard)/support-dashboard" as any)}
+            style={[styles.backOfficeBtn, { marginTop: 10 }]}
+          >
+            <Ionicons name="headset-outline" size={18} color="#333" />
+            <Text style={styles.backOfficeBtnText}>Support Roles</Text>
+            <Ionicons name="arrow-forward" size={16} color="#333" />
+          </TouchableOpacity>
+
           {/* Sign Up Link */}
           <View style={styles.signUpContainer}>
             <Text style={styles.signUpQuestion}>New here?</Text>
