@@ -86,6 +86,7 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/student/student-scholarship-details" options={{ title: "Scholarship Details" }} />
         <Stack.Screen name="(dashboard)/student/student-apply-form" options={{ title: "Apply for Scholarship" }} />
         <Stack.Screen name="(dashboard)/student/student-document-upload" options={{ title: "Document Upload" }} />
+        <Stack.Screen name="(dashboard)/student/student-installment-claims" options={{ title: "Installment Claims" }} />
         <Stack.Screen name="(dashboard)/student/student-application-status" options={{ title: "Application Status" }} />
         <Stack.Screen name="(dashboard)/student/student-notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="(dashboard)/student/student-calendar" options={{ title: "Calendar & Reminders" }} />

@@ -54,6 +54,13 @@ const studentFeatures = [
     icon: "cloud-upload-outline",
     color: "#FF9800",
   },
+  {
+    id: 5,
+    title: "Installment Claims",
+    description: "Claim next installment & view proof",
+    icon: "receipt-outline",
+    color: "#8B5CF6",
+  },
 ];
 
 const formatDateToIntuitive = (dateStr?: string | null) => {
@@ -959,7 +966,7 @@ export default function StudentDashboardScreen() {
                   } else if (feature.id === 4) {
                     router.push("/(dashboard)/student/student-document-upload");
                   } else if (feature.id === 5) {
-                    router.push("/(dashboard)/student/student-calendar");
+                    router.push("/(dashboard)/student/student-installment-claims" as any);
                   } else if (feature.id === 6) {
                     router.push("/(dashboard)/student/student-profile");
                   }
