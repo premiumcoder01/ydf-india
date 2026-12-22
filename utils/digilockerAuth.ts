@@ -40,8 +40,10 @@ const DIGILOCKER_TOKEN_URL =
 const DIGILOCKER_USER_INFO_URL =
   "https://digilocker.meripehchaan.gov.in/public/oauth2/1/user";
 
-// DigiLocker requires scope to be either "avs" or "avs_parent"
-const DIGILOCKER_SCOPE = "";
+// DigiLocker OAuth Scopes
+// For document retrieval, DigiLocker requires "files.issueddocs" (government issued) and/or "files.uploadeddocs" (drive files)
+const DIGILOCKER_SCOPE =
+  process.env.EXPO_PUBLIC_DIGILOCKER_SCOPE || "files.issueddocs files.uploadeddocs";
 
 
 // Redirect URI must match exactly what's configured in API Setu dashboard
@@ -276,7 +278,8 @@ export function useDigiLockerWebView() {
  * This requires the WebView hook to be used in your component
  */
 export async function loginWithDigiLocker(
-  showWebView: (url: string, redirectUri: string) => void
+  showWebView: (url: string, redirectUri: string) => void,
+  customScope?: string
 ): Promise<DigiLockerAuthResult | null> {
   try {
     const redirectUri = DIGILOCKER_REDIRECT_URI;
@@ -287,19 +290,28 @@ export async function loginWithDigiLocker(
     webViewCodeVerifier = codeVerifier;
     console.log("🔐 Generated PKCE code challenge");
 
+    const scopeToUse = customScope !== undefined 
+      ? customScope 
+      : (process.env.EXPO_PUBLIC_DIGILOCKER_SCOPE ?? DIGILOCKER_SCOPE);
+
+    const queryParams: Record<string, string> = {
+      response_type: "code",
+      client_id: DIGILOCKER_CLIENT_ID,
+      redirect_uri: redirectUri,
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256", // SHA256
+      purpose: DIGILOCKER_PURPOSE,
+      service_name: DIGILOCKER_SERVICE_NAME,
+    };
+
+    if (scopeToUse && scopeToUse.trim()) {
+      queryParams.scope = scopeToUse.trim();
+    }
+
     const authUrl =
       `${DIGILOCKER_AUTH_URL}?` +
-      new URLSearchParams({
-        response_type: "code",
-        client_id: DIGILOCKER_CLIENT_ID,
-        redirect_uri: redirectUri,
-        scope: DIGILOCKER_SCOPE,
-        state,
-        code_challenge: codeChallenge,
-        code_challenge_method: "S256", // SHA256
-        purpose: DIGILOCKER_PURPOSE,
-        service_name: DIGILOCKER_SERVICE_NAME,
-      }).toString();
+      new URLSearchParams(queryParams).toString();
 
     console.log("🔐 DigiLocker Auth URL:", authUrl);
     console.log("🔗 Redirect URI (must match API Setu dashboard):", redirectUri);
