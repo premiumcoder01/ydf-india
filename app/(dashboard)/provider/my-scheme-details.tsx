@@ -561,6 +561,27 @@ export default function MySchemeDetailsScreen() {
                             <RenderHTML
                                 contentWidth={windowWidth - 64}
                                 source={{ html: cleanScholarshipHtml(s.description) }}
+                                renderersProps={{
+                                    ol: {
+                                        enableDynamicMarkerBoxWidth: true,
+                                        markerBoxStyle: { marginRight: 6 },
+                                        markerTextStyle: {
+                                            color: textPrimary,
+                                            fontSize: 14,
+                                            lineHeight: 22,
+                                            fontWeight: '700' as const,
+                                        },
+                                    },
+                                    ul: {
+                                        enableDynamicMarkerBoxWidth: true,
+                                        markerBoxStyle: { marginRight: 6 },
+                                        markerTextStyle: {
+                                            color: textSecondary,
+                                            fontSize: 14,
+                                            lineHeight: 22,
+                                        },
+                                    },
+                                }}
                                 tagsStyles={{
                                     body: {
                                         color: textSecondary,
@@ -587,7 +608,15 @@ export default function MySchemeDetailsScreen() {
                                     },
                                     ul: {
                                         marginVertical: 10,
-                                        paddingLeft: 10,
+                                        paddingLeft: 20,
+                                        fontSize: 14,
+                                        lineHeight: 22,
+                                    },
+                                    ol: {
+                                        marginVertical: 10,
+                                        paddingLeft: 28,
+                                        fontSize: 14,
+                                        lineHeight: 22,
                                     },
                                     li: {
                                         color: textSecondary,

@@ -383,6 +383,28 @@ export default function ScholarshipDetailsScreen() {
 
 
   // Custom styles for HTML rendering
+  const renderersProps = {
+    ol: {
+      enableDynamicMarkerBoxWidth: true,
+      markerBoxStyle: { marginRight: 6 },
+      markerTextStyle: {
+        color: colors.text,
+        fontSize: 15,
+        lineHeight: 24,
+        fontWeight: '700' as const,
+      },
+    },
+    ul: {
+      enableDynamicMarkerBoxWidth: true,
+      markerBoxStyle: { marginRight: 6 },
+      markerTextStyle: {
+        color: colors.textSecondary,
+        fontSize: 15,
+        lineHeight: 24,
+      },
+    },
+  };
+
   const tagsStyles: any = {
     body: {
       color: colors.textSecondary,
@@ -405,12 +427,16 @@ export default function ScholarshipDetailsScreen() {
     ul: {
       marginBottom: 16,
       marginTop: 8,
-      paddingLeft: 10,
+      paddingLeft: 20,
+      fontSize: 15,
+      lineHeight: 24,
     },
     ol: {
       marginBottom: 16,
       marginTop: 8,
-      paddingLeft: 10,
+      paddingLeft: 28,
+      fontSize: 15,
+      lineHeight: 24,
     },
     li: {
       marginBottom: 12,
@@ -653,6 +679,7 @@ export default function ScholarshipDetailsScreen() {
                 contentWidth={width - 72}
                 source={{ html: cleanScholarshipHtml(scholarship.description) }}
                 tagsStyles={tagsStyles}
+                renderersProps={renderersProps}
               />
             </View>
           </View>
@@ -667,6 +694,7 @@ export default function ScholarshipDetailsScreen() {
                 contentWidth={width - 72}
                 source={{ html: cleanScholarshipHtml(scholarship.eligibility_criteria) }}
                 tagsStyles={tagsStyles}
+                renderersProps={renderersProps}
               />
             </View>
           </View>

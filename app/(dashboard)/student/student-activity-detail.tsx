@@ -395,14 +395,36 @@ export default function StudentActivityDetail() {
         },
         p: { marginBottom: 14, marginTop: 0 },
         strong: { fontWeight: '700', color: colors.text },
-        ul: { marginBottom: 14, marginTop: 8, paddingLeft: 8 },
-        ol: { marginBottom: 14, marginTop: 8, paddingLeft: 8 },
+        ul: { marginBottom: 14, marginTop: 8, paddingLeft: 20, fontSize: 15, lineHeight: 24 },
+        ol: { marginBottom: 14, marginTop: 8, paddingLeft: 28, fontSize: 15, lineHeight: 24 },
         li: { marginBottom: 10, fontSize: 15, lineHeight: 24 },
         h1: { color: colors.text, fontSize: 22, fontWeight: '800', marginBottom: 14, marginTop: 20, letterSpacing: -0.5 },
         h2: { color: colors.text, fontSize: 19, fontWeight: '700', marginBottom: 12, marginTop: 18, letterSpacing: -0.4 },
         h3: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 10, marginTop: 14, letterSpacing: -0.3 },
         img: { marginVertical: 12, borderRadius: 12 },
         a: { color: colors.primary, textDecorationLine: 'underline' },
+    };
+
+    const renderersProps = {
+        ol: {
+            enableDynamicMarkerBoxWidth: true,
+            markerBoxStyle: { marginRight: 6 },
+            markerTextStyle: {
+                color: colors.text,
+                fontSize: 15,
+                lineHeight: 24,
+                fontWeight: '700' as const,
+            },
+        },
+        ul: {
+            enableDynamicMarkerBoxWidth: true,
+            markerBoxStyle: { marginRight: 6 },
+            markerTextStyle: {
+                color: colors.textSecondary,
+                fontSize: 15,
+                lineHeight: 24,
+            },
+        },
     };
 
     return (
@@ -419,6 +441,7 @@ export default function StudentActivityDetail() {
                             contentWidth={width - 64}
                             source={{ html: htmlContent }}
                             tagsStyles={tagsStyles}
+                            renderersProps={renderersProps}
                             enableExperimentalMarginCollapsing
                         />
                     ) : (
