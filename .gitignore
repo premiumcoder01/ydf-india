@@ -43,3 +43,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Android build files
+*.apk
+*.aab
