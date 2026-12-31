@@ -538,8 +538,15 @@ export default function MobilizerScholarshipDetailsScreen() {
                     <View style={styles.imageHeaderContainer}>
                         <Image
                             source={{ uri: scholarship.image }}
-                            style={styles.heroBannerImage}
+                            style={styles.heroBannerBackdrop}
                             contentFit="cover"
+                            blurRadius={22}
+                        />
+                        <View style={styles.heroBannerBackdropTint} />
+                        <Image
+                            source={{ uri: scholarship.image }}
+                            style={styles.heroBannerImage}
+                            contentFit="contain"
                             transition={1000}
                         />
                         <LinearGradient
@@ -1474,10 +1481,20 @@ const styles = StyleSheet.create({
     },
     // IMAGE HEADER
     imageHeaderContainer: {
-        height: 300,
+        height: 260,
         width: "100%",
         position: "relative",
         marginBottom: 20,
+        overflow: "hidden",
+        backgroundColor: "#111827",
+    },
+    heroBannerBackdrop: {
+        ...StyleSheet.absoluteFillObject,
+        opacity: 0.75,
+    },
+    heroBannerBackdropTint: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: "rgba(0,0,0,0.22)",
     },
     heroBannerImage: {
         ...StyleSheet.absoluteFillObject,
