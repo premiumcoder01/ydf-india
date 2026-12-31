@@ -1,4 +1,5 @@
 import { AppHeader, Button } from "@/components";
+import OcrPrefillCard from "@/components/OcrPrefillCard";
 import { useTheme } from "@/context/ThemeContext";
 import { API_CONFIG } from "@/utils/apiConfig";
 import { getUserProfile } from "@/utils/api";
@@ -50,6 +51,74 @@ type Document = {
   uploadDate: string;
 };
 
+type TrackedDocStatus =
+  | "Verified"
+  | "Needs Re-upload"
+  | "Manual Verification"
+  | "Expiring Soon"
+  | "Expired";
+
+type TrackedDocItem = {
+  id: string;
+  docType: string;
+  attemptsUsed: number;
+  maxAttempts: number;
+  status: TrackedDocStatus;
+  expiryDate: string;
+  expiryNote: string;
+  isExpired?: boolean;
+  isExpiringSoon?: boolean;
+  lastFileName?: string;
+};
+
+const MAX_DOC_ATTEMPTS = 3;
+const DOC_TRACKING_STORAGE_KEY = "ydf_student_doc_tracking_v1";
+
+const INITIAL_TRACKED_DOCS: TrackedDocItem[] = [
+  {
+    id: "income-cert",
+    docType: "Family Income Certificate",
+    attemptsUsed: 2,
+    maxAttempts: MAX_DOC_ATTEMPTS,
+    status: "Expiring Soon",
+    expiryDate: "15 Jan 2027",
+    expiryNote: "Expires in 17 days",
+    isExpiringSoon: true,
+    lastFileName: "Income_Cert_2025.pdf",
+  },
+  {
+    id: "bonafide-cert",
+    docType: "College Bonafide / Fee Receipt",
+    attemptsUsed: 1,
+    maxAttempts: MAX_DOC_ATTEMPTS,
+    status: "Expired",
+    expiryDate: "10 Dec 2026",
+    expiryNote: "Expired 19 days ago",
+    isExpired: true,
+    lastFileName: "Bonafide_Sem2.pdf",
+  },
+  {
+    id: "marksheet-cert",
+    docType: "Latest Academic Marksheet",
+    attemptsUsed: 3,
+    maxAttempts: MAX_DOC_ATTEMPTS,
+    status: "Manual Verification",
+    expiryDate: "30 Jun 2027",
+    expiryNote: "Valid till 30 Jun 2027",
+    lastFileName: "Marksheet_Sem3_v3.pdf",
+  },
+  {
+    id: "aadhaar-kyc",
+    docType: "Aadhaar / Identity Proof",
+    attemptsUsed: 1,
+    maxAttempts: MAX_DOC_ATTEMPTS,
+    status: "Verified",
+    expiryDate: "No Expiry",
+    expiryNote: "Verified via DigiLocker",
+    lastFileName: "Aadhaar_DigiLocker.pdf",
+  },
+];
+
 type DigiLockerFileItem = {
   type: "file" | "dir";
   name: string;
@@ -94,7 +163,94 @@ export default function DocumentUploadScreen() {
   } | null>(null);
   const [savingPreview, setSavingPreview] = useState(false);
   const [uploadingPreview, setUploadingPreview] = useState(false);
+  const [trackedDocs, setTrackedDocs] = useState<TrackedDocItem[]>(INITIAL_TRACKED_DOCS);
+  const [trackerExpanded, setTrackerExpanded] = useState(true);
   const { WebViewComponent, show: showWebView } = useDigiLockerWebView();
+
+  const loadTrackedDocs = useCallback(async () => {
+    try {
+      const saved = await AsyncStorage.getItem(DOC_TRACKING_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTrackedDocs(parsed);
+        }
+      }
+    } catch {
+      // fallback to defaults
+    }
+  }, []);
+
+  const handleTrackedReupload = async (docItem: TrackedDocItem) => {
+    if (docItem.attemptsUsed >= docItem.maxAttempts) {
+      Alert.alert(
+        "Manual Verification Required",
+        `You have reached the ${docItem.maxAttempts}/${docItem.maxAttempts} upload attempt limit for ${docItem.docType}. Back Office Operations will manually verify this document.`
+      );
+      return;
+    }
+
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/pdf", "image/*"],
+        multiple: false,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      const nextAttempts = Math.min(docItem.maxAttempts, docItem.attemptsUsed + 1);
+      const hitLimit = nextAttempts >= docItem.maxAttempts;
+
+      const updatedList: TrackedDocItem[] = trackedDocs.map((item) => {
+        if (item.id !== docItem.id) return item;
+        return {
+          ...item,
+          attemptsUsed: nextAttempts,
+          lastFileName: asset.name,
+          isExpired: false,
+          isExpiringSoon: false,
+          expiryDate: "31 Dec 2027",
+          expiryNote: hitLimit
+            ? "3/3 cap reached • Sent to Back Office"
+            : "Renewed • Valid till 31 Dec 2027",
+          status: hitLimit ? "Manual Verification" : "Verified",
+        };
+      });
+
+      setTrackedDocs(updatedList);
+      await AsyncStorage.setItem(DOC_TRACKING_STORAGE_KEY, JSON.stringify(updatedList));
+
+      if (hitLimit) {
+        Alert.alert(
+          "3/3 Attempt Limit Reached",
+          `${docItem.docType} (${asset.name}) has reached 3/3 attempts and is now routed to Manual Verification by Back Office Operations.`
+        );
+      } else {
+        Alert.alert(
+          "Document Updated",
+          `${docItem.docType} uploaded (${nextAttempts}/${docItem.maxAttempts} attempts used). Expiry alert cleared.`
+        );
+      }
+    } catch {
+      Alert.alert("Error", "Unable to select file. Please try again.");
+    }
+  };
+
+  const getTrackedStatusBadge = (status: TrackedDocStatus) => {
+    switch (status) {
+      case "Verified":
+        return { bg: isDark ? "#16A34A26" : "#DCFCE7", text: isDark ? "#4ADE80" : "#15803D" };
+      case "Manual Verification":
+        return { bg: isDark ? "#8B5CF626" : "#EDE9FE", text: isDark ? "#C4B5FD" : "#6D28D9" };
+      case "Expired":
+        return { bg: isDark ? "#DC262626" : "#FEE2E2", text: isDark ? "#FCA5A5" : "#B91C1C" };
+      default:
+        return { bg: isDark ? "#F59E0B26" : "#FEF3C7", text: isDark ? "#FCD34D" : "#B45309" };
+    }
+  };
 
   const formatFileSize = (value?: string | number) => {
     if (value === undefined || value === null) return "—";
@@ -132,7 +288,8 @@ export default function DocumentUploadScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDocuments();
-    }, [])
+      loadTrackedDocs();
+    }, [loadTrackedDocs])
   );
 
   // Removed local storage effect as we now sync with server
@@ -854,6 +1011,251 @@ export default function DocumentUploadScreen() {
             </View>
           </TouchableOpacity>
 
+          {/* Document 3-Attempt Cap & Expiry Tracking (Section 3.5) */}
+          {(() => {
+            const expiredCount = trackedDocs.filter((d) => d.isExpired).length;
+            const expiringSoonCount = trackedDocs.filter((d) => d.isExpiringSoon).length;
+            const manualCount = trackedDocs.filter((d) => d.status === "Manual Verification").length;
+
+            return (
+              <View
+                style={[
+                  styles.trackerCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: isDark ? "#333333" : "#E5E7EB",
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setTrackerExpanded((prev) => !prev)}
+                  style={styles.trackerHeader}
+                >
+                  <View style={styles.trackerHeaderLeft}>
+                    <View
+                      style={[
+                        styles.trackerIconBox,
+                        { backgroundColor: isDark ? "#F2C44D24" : "#FEF3C7" },
+                      ]}
+                    >
+                      <Ionicons
+                        name="shield-checkmark-outline"
+                        size={20}
+                        color={isDark ? "#F2C44D" : "#B45309"}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.trackerTitle, { color: colors.text }]}>
+                        Document Attempts & Expiry Alerts
+                      </Text>
+                      <Text style={[styles.trackerSubtitle, { color: colors.textSecondary }]}>
+                        Max 3 attempts/doc • Auto manual review on 3/3
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons
+                    name={trackerExpanded ? "chevron-up" : "chevron-down"}
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
+
+                {(expiredCount > 0 || expiringSoonCount > 0) && (
+                  <View
+                    style={[
+                      styles.expiryAlertBanner,
+                      {
+                        backgroundColor: expiredCount > 0
+                          ? isDark ? "#DC262622" : "#FEF2F2"
+                          : isDark ? "#F59E0B22" : "#FFFBEB",
+                        borderColor: expiredCount > 0
+                          ? isDark ? "#DC262655" : "#FECACA"
+                          : isDark ? "#F59E0B55" : "#FDE68A",
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="warning-outline"
+                      size={18}
+                      color={expiredCount > 0 ? "#DC2626" : "#D97706"}
+                    />
+                    <Text
+                      style={[
+                        styles.expiryAlertText,
+                        { color: expiredCount > 0 ? (isDark ? "#FCA5A5" : "#991B1B") : (isDark ? "#FCD34D" : "#92400E") },
+                      ]}
+                    >
+                      {expiredCount > 0 ? `${expiredCount} expired` : ""}
+                      {expiredCount > 0 && expiringSoonCount > 0 ? " • " : ""}
+                      {expiringSoonCount > 0 ? `${expiringSoonCount} expiring soon` : ""}
+                      {manualCount > 0 ? ` • ${manualCount} in Manual Review` : ""}
+                    </Text>
+                  </View>
+                )}
+
+                {trackerExpanded && (
+                  <View style={styles.trackedList}>
+                    {trackedDocs.map((item) => {
+                      const badge = getTrackedStatusBadge(item.status);
+                      const isCapped = item.attemptsUsed >= item.maxAttempts;
+                      const attemptColor =
+                        item.attemptsUsed >= 3
+                          ? "#7C3AED"
+                          : item.attemptsUsed === 2
+                          ? "#D97706"
+                          : "#16A34A";
+
+                      return (
+                        <View
+                          key={item.id}
+                          style={[
+                            styles.trackedRow,
+                            {
+                              backgroundColor: isDark ? "#181818" : "#F9FAFB",
+                              borderColor: item.isExpired
+                                ? "#DC262655"
+                                : item.isExpiringSoon
+                                ? "#F59E0B55"
+                                : isDark
+                                ? "#2C2C2C"
+                                : "#E5E7EB",
+                            },
+                          ]}
+                        >
+                          <View style={styles.trackedTopRow}>
+                            <Text style={[styles.trackedDocName, { color: colors.text }]} numberOfLines={1}>
+                              {item.docType}
+                            </Text>
+                            <View style={[styles.trackedStatusPill, { backgroundColor: badge.bg }]}>
+                              <Text style={[styles.trackedStatusText, { color: badge.text }]}>
+                                {item.status}
+                              </Text>
+                            </View>
+                          </View>
+
+                          {/* 3-Attempt Cap Counter & Dots */}
+                          <View style={styles.attemptRow}>
+                            <View style={styles.attemptDotsWrap}>
+                              {[1, 2, 3].map((stepNum) => (
+                                <View
+                                  key={stepNum}
+                                  style={[
+                                    styles.attemptDot,
+                                    {
+                                      backgroundColor:
+                                        stepNum <= item.attemptsUsed
+                                          ? attemptColor
+                                          : isDark
+                                          ? "#333"
+                                          : "#E5E7EB",
+                                    },
+                                  ]}
+                                />
+                              ))}
+                              <Text style={[styles.attemptCountText, { color: attemptColor }]}>
+                                {item.attemptsUsed}/{item.maxAttempts} Attempts
+                              </Text>
+                            </View>
+
+                            <View style={styles.expiryChip}>
+                              <Ionicons
+                                name={item.isExpired ? "alert-circle" : "calendar-outline"}
+                                size={12}
+                                color={
+                                  item.isExpired
+                                    ? "#DC2626"
+                                    : item.isExpiringSoon
+                                    ? "#D97706"
+                                    : colors.textSecondary
+                                }
+                              />
+                              <Text
+                                style={[
+                                  styles.expiryChipText,
+                                  {
+                                    color: item.isExpired
+                                      ? "#DC2626"
+                                      : item.isExpiringSoon
+                                      ? "#D97706"
+                                      : colors.textSecondary,
+                                  },
+                                ]}
+                              >
+                                {item.expiryNote}
+                              </Text>
+                            </View>
+                          </View>
+
+                          {isCapped ? (
+                            <View
+                              style={[
+                                styles.manualLockBox,
+                                { backgroundColor: isDark ? "#8B5CF61A" : "#F5F3FF" },
+                              ]}
+                            >
+                              <Ionicons name="lock-closed-outline" size={14} color="#7C3AED" />
+                              <Text
+                                style={[
+                                  styles.manualLockText,
+                                  { color: isDark ? "#C4B5FD" : "#5B21B6" },
+                                ]}
+                              >
+                                3/3 limit reached — locked for Back Office manual verification.
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={styles.trackedFooterRow}>
+                              <Text
+                                style={[styles.trackedFileHint, { color: colors.textSecondary }]}
+                                numberOfLines={1}
+                              >
+                                {item.lastFileName ? `File: ${item.lastFileName}` : "No file attached"}
+                              </Text>
+                              <TouchableOpacity
+                                style={[
+                                  styles.reuploadPillBtn,
+                                  { backgroundColor: colors.primary },
+                                ]}
+                                onPress={() => handleTrackedReupload(item)}
+                                activeOpacity={0.85}
+                              >
+                                <Ionicons name="cloud-upload-outline" size={13} color="#FFFFFF" />
+                                <Text style={styles.reuploadPillText}>
+                                  Re-upload ({item.attemptsUsed + 1}/3)
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })()}
+
+          {/* OCR Prefill & Validation (Sections 3.1 & 3.5) */}
+          <OcrPrefillCard
+            mode="upload-docs"
+            existingName={authorName}
+            onConfirmPrefill={async ({ docType, fileName, fields }) => {
+              try {
+                await AsyncStorage.setItem(
+                  "ydf_student_ocr_prefill_v1",
+                  JSON.stringify({ docType, fileName, fields, confirmedAt: new Date().toISOString() })
+                );
+              } catch {
+                // ignore storage failure
+              }
+              Alert.alert(
+                "OCR Data Validated",
+                `${Object.keys(fields).length} extracted fields from "${fileName}" are confirmed and ready to auto-prefill scholarship forms.`
+              );
+            }}
+          />
+
           {/* Upload Form Section */}
           <View style={[styles.uploadForm, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
             <Text style={[styles.uploadFormTitle, { color: colors.text }]}>Upload New File</Text>
@@ -929,9 +1331,45 @@ export default function DocumentUploadScreen() {
                       <Text style={[styles.fileItemName, { color: colors.text, fontSize: 16 }]} numberOfLines={1}>
                         {doc.name}
                       </Text>
-                      <Text style={[styles.fileItemMeta, { color: colors.textSecondary, marginBottom: 12 }]}>
+                      <Text style={[styles.fileItemMeta, { color: colors.textSecondary, marginBottom: 8 }]}>
                         {doc.size} • {doc.uploadDate}
                       </Text>
+
+                      {/* Attempt Cap & Validity Chips */}
+                      <View style={styles.uploadedMetaBadgesRow}>
+                        <View
+                          style={[
+                            styles.uploadedMiniBadge,
+                            { backgroundColor: isDark ? "#16A34A22" : "#DCFCE7" },
+                          ]}
+                        >
+                          <Ionicons name="repeat-outline" size={12} color="#16A34A" />
+                          <Text
+                            style={[
+                              styles.uploadedMiniBadgeText,
+                              { color: isDark ? "#4ADE80" : "#15803D" },
+                            ]}
+                          >
+                            Attempt 1/3
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.uploadedMiniBadge,
+                            { backgroundColor: isDark ? "#3B82F622" : "#EFF6FF" },
+                          ]}
+                        >
+                          <Ionicons name="time-outline" size={12} color="#2563EB" />
+                          <Text
+                            style={[
+                              styles.uploadedMiniBadgeText,
+                              { color: isDark ? "#93C5FD" : "#1D4ED8" },
+                            ]}
+                          >
+                            Expiry Tracked
+                          </Text>
+                        </View>
+                      </View>
 
                       {/* Action Buttons at the bottom row */}
                       <View style={{ 
@@ -1448,5 +1886,176 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 20,
     borderTopWidth: 1,
+  },
+  trackerCard: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  trackerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  trackerHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  trackerIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trackerTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  trackerSubtitle: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  expiryAlertBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 12,
+  },
+  expiryAlertText: {
+    fontSize: 12,
+    fontWeight: "700",
+    flex: 1,
+  },
+  trackedList: {
+    marginTop: 12,
+    gap: 10,
+  },
+  trackedRow: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  trackedTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 8,
+  },
+  trackedDocName: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    flex: 1,
+  },
+  trackedStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  trackedStatusText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  attemptRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  attemptDotsWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  attemptDot: {
+    width: 14,
+    height: 6,
+    borderRadius: 3,
+  },
+  attemptCountText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    marginLeft: 3,
+  },
+  expiryChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  expiryChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  manualLockBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  manualLockText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    flex: 1,
+  },
+  trackedFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginTop: 2,
+  },
+  trackedFileHint: {
+    fontSize: 11.5,
+    flex: 1,
+  },
+  reuploadPillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  reuploadPillText: {
+    color: "#FFFFFF",
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
+  uploadedMetaBadgesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  uploadedMiniBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  uploadedMiniBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
 });

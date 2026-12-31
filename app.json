@@ -2,7 +2,7 @@
   "expo": {
     "name": "Scholar Saathi",
     "slug": "YDF",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ydf",
@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "com.YDF",
-      "buildNumber": "96",
+      "buildNumber": "97",
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "This app uses the camera to capture documents."
@@ -30,8 +30,8 @@
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
       ],
-      "package": "com.YDF",
-      "versionCode": 96,
+      "package": "com.maxxvishal.YDF",
+      "versionCode": 97,
       "googleServicesFile": "./google-services.json"
     },
     "web": {

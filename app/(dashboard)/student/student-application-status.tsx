@@ -1,4 +1,5 @@
 import { AppHeader, SearchBar } from "@/components";
+import FiveStageStatusTracker from "@/components/FiveStageStatusTracker";
 import { useTheme } from "@/context/ThemeContext";
 import { getMyApplications } from "@/utils/api";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,6 +29,7 @@ export default function ApplicationStatusScreen() {
   const [isFilteredView, setIsFilteredView] = useState(!!params.status);
   const [activeApplications, setActiveApplications] = useState<any[]>([]);
   const [pastApplications, setPastApplications] = useState<any[]>([]);
+  const [savedDrafts, setSavedDrafts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const isDataLoaded = useRef(false);
@@ -113,6 +115,8 @@ export default function ApplicationStatusScreen() {
       title: app.scholarship_title || "Scholarship Application",
       shortname: app.scholarship_shortname || "General",
       status: status,
+      step: app.current_step || app.application_step || "",
+      progress: typeof app.progress_percent === "number" ? app.progress_percent : undefined,
       statusText: status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' '),
       submittedDate: formatDate(app.submitted_at),
       updatedDate: formatDate(app.updated_at),
@@ -120,10 +124,37 @@ export default function ApplicationStatusScreen() {
     };
   };
 
+  const loadSavedDrafts = useCallback(async () => {
+    try {
+      const raw = await AsyncStorage.getItem("ydf_saved_drafts_index");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setSavedDrafts(parsed);
+          return;
+        }
+      }
+      setSavedDrafts([]);
+    } catch {
+      setSavedDrafts([]);
+    }
+  }, []);
+
+  const handleDiscardDraft = async (scholarshipId: string) => {
+    try {
+      const next = savedDrafts.filter((d) => String(d.scholarshipId) !== String(scholarshipId));
+      setSavedDrafts(next);
+      await AsyncStorage.setItem("ydf_saved_drafts_index", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
   useFocusEffect(
     useCallback(() => {
       fetchApplications();
-    }, [fetchApplications])
+      loadSavedDrafts();
+    }, [fetchApplications, loadSavedDrafts])
   );
 
   const onRefresh = useCallback(() => {
@@ -189,6 +220,15 @@ export default function ApplicationStatusScreen() {
             Applied: {item.submittedDate}
           </Text>
         </View>
+
+        <FiveStageStatusTracker
+          compact
+          status={item.status}
+          step={item.step}
+          progressPercent={item.progress}
+          submittedDate={item.submittedDate}
+          updatedDate={item.updatedDate}
+        />
 
         <View style={styles.footer}>
           <Text style={[styles.viewDetails, { color: colors.textSecondary }]}>View Details</Text>
@@ -277,6 +317,98 @@ export default function ApplicationStatusScreen() {
               <Text style={[styles.clearFilterText, { color: colors.textSecondary }]}>Show All</Text>
               <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Return-to-Applicant / Resubmission Quick Banner */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => router.push("/(dashboard)/student/student-resubmission" as any)}
+          style={[
+            styles.resubmitBanner,
+            {
+              backgroundColor: isDark ? "#262015" : "#FFFBEB",
+              borderColor: isDark ? "#F59E0B44" : "#FDE68A",
+            },
+          ]}
+        >
+          <View style={[styles.resubmitBannerIcon, { backgroundColor: "#F59E0B22" }]}>
+            <Ionicons name="refresh-circle" size={20} color="#D97706" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.resubmitBannerTitle, { color: colors.text }]}>
+              Action Required / Resubmissions
+            </Text>
+            <Text style={[styles.resubmitBannerSub, { color: colors.textSecondary }]}>
+              Reviewer or Back Office requested updates? Edit & resubmit here
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#D97706" />
+        </TouchableOpacity>
+
+        {/* Saved Drafts Resume Card (Section 3.1) */}
+        {savedDrafts.length > 0 && (
+          <View
+            style={[
+              styles.draftsSection,
+              {
+                backgroundColor: isDark ? "#1B2230" : "#EFF6FF",
+                borderColor: isDark ? "#3B82F644" : "#BFDBFE",
+              },
+            ]}
+          >
+            <View style={styles.draftsHeaderRow}>
+              <Ionicons name="bookmark" size={16} color="#2563EB" />
+              <Text style={[styles.draftsHeaderTitle, { color: colors.text }]}>
+                Saved Drafts ({savedDrafts.length}) • Tap to Resume
+              </Text>
+            </View>
+            {savedDrafts.map((draft) => (
+              <View
+                key={String(draft.scholarshipId)}
+                style={[
+                  styles.draftItemRow,
+                  {
+                    backgroundColor: isDark ? "#161B26" : "#FFFFFF",
+                    borderColor: isDark ? "#2A3447" : "#DBEAFE",
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(dashboard)/student/student-apply-form",
+                      params: { scholarshipId: draft.scholarshipId },
+                    })
+                  }
+                >
+                  <Text style={[styles.draftItemTitle, { color: colors.text }]} numberOfLines={1}>
+                    {draft.title}
+                  </Text>
+                  <Text style={[styles.draftItemMeta, { color: colors.textSecondary }]}>
+                    Step {(draft.stepIndex ?? 0) + 1}/5 ({draft.stepTitle}) • Saved {draft.savedAt}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.resumePill, { backgroundColor: colors.primary }]}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(dashboard)/student/student-apply-form",
+                      params: { scholarshipId: draft.scholarshipId },
+                    })
+                  }
+                >
+                  <Text style={styles.resumePillText}>Resume</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => handleDiscardDraft(draft.scholarshipId)}
+                  style={{ padding: 4 }}
+                >
+                  <Ionicons name="close-circle-outline" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         )}
       </View>
@@ -390,6 +522,76 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingTop: 8,
+  },
+  resubmitBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 20,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+  },
+  resubmitBannerIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resubmitBannerTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  resubmitBannerSub: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  draftsSection: {
+    marginHorizontal: 20,
+    marginBottom: 12,
+    padding: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  draftsHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  draftsHeaderTitle: {
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  draftItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  draftItemTitle: {
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  draftItemMeta: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  resumePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  resumePillText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
   },
   applicationCard: {
     flexDirection: "row",

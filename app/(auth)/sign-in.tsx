@@ -523,17 +523,6 @@ export default function SignInScreen() {
             <Ionicons name="arrow-forward" size={16} color="#333" />
           </TouchableOpacity>
 
-          {/* M&E (Monitoring & Evaluation) Quick Entry */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/(dashboard)/me-dashboard" as any)}
-            style={[styles.backOfficeBtn, { marginTop: 10 }]}
-          >
-            <Ionicons name="analytics-outline" size={18} color="#333" />
-            <Text style={styles.backOfficeBtnText}>M&E (Program Lead)</Text>
-            <Ionicons name="arrow-forward" size={16} color="#333" />
-          </TouchableOpacity>
-
           {/* Finance Quick Entry */}
           <TouchableOpacity
             activeOpacity={0.85}
@@ -542,17 +531,6 @@ export default function SignInScreen() {
           >
             <Ionicons name="wallet-outline" size={18} color="#333" />
             <Text style={styles.backOfficeBtnText}>Finance</Text>
-            <Ionicons name="arrow-forward" size={16} color="#333" />
-          </TouchableOpacity>
-
-          {/* Alumni Quick Entry */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/(dashboard)/alumni-dashboard" as any)}
-            style={[styles.backOfficeBtn, { marginTop: 10 }]}
-          >
-            <Ionicons name="ribbon-outline" size={18} color="#333" />
-            <Text style={styles.backOfficeBtnText}>Alumni</Text>
             <Ionicons name="arrow-forward" size={16} color="#333" />
           </TouchableOpacity>
 

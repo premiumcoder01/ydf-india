@@ -61,6 +61,20 @@ const studentFeatures = [
     icon: "receipt-outline",
     color: "#8B5CF6",
   },
+  {
+    id: 7,
+    title: "Action Required & Resubmit",
+    description: "Edit details or re-upload requested docs",
+    icon: "refresh-circle-outline",
+    color: "#EF4444",
+  },
+  {
+    id: 8,
+    title: "Renewals & Multi-Year",
+    description: "Renewal invites, applications & yearly aid",
+    icon: "repeat-outline",
+    color: "#0D9488",
+  },
 ];
 
 const formatDateToIntuitive = (dateStr?: string | null) => {
@@ -967,6 +981,10 @@ export default function StudentDashboardScreen() {
                     router.push("/(dashboard)/student/student-document-upload");
                   } else if (feature.id === 5) {
                     router.push("/(dashboard)/student/student-installment-claims" as any);
+                  } else if (feature.id === 7) {
+                    router.push("/(dashboard)/student/student-resubmission" as any);
+                  } else if (feature.id === 8) {
+                    router.push("/(dashboard)/student/student-renewals" as any);
                   } else if (feature.id === 6) {
                     router.push("/(dashboard)/student/student-profile");
                   }

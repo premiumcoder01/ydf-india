@@ -49,14 +49,6 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/field-outreach/reports" options={{ title: "Outreach Reports & KPIs" }} />
         <Stack.Screen name="(dashboard)/field-outreach/profile" options={{ title: "Profile & Permissions" }} />
 
-        {/* M&E / Program Lead Screens */}
-        <Stack.Screen name="(dashboard)/me-dashboard" options={{ title: "M&E / Program Lead" }} />
-        <Stack.Screen name="(dashboard)/me/approvals" options={{ title: "Stage 4: M&E Queue" }} />
-        <Stack.Screen name="(dashboard)/me/impact" options={{ title: "Cohort & Impact Analytics" }} />
-        <Stack.Screen name="(dashboard)/me/renewals" options={{ title: "Renewal & Continuation" }} />
-        <Stack.Screen name="(dashboard)/me/reports" options={{ title: "Impact Reports & Exports" }} />
-        <Stack.Screen name="(dashboard)/me/profile" options={{ title: "Profile & Permissions" }} />
-
         {/* Finance Screens */}
         <Stack.Screen name="(dashboard)/finance-dashboard" options={{ title: "Finance Console" }} />
         <Stack.Screen name="(dashboard)/finance/penny-drop" options={{ title: "₹1 Penny-Drop Check" }} />
@@ -65,13 +57,6 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/finance/reconciliation" options={{ title: "Bank & API Reconciliation" }} />
         <Stack.Screen name="(dashboard)/finance/reports" options={{ title: "Financial Reports" }} />
         <Stack.Screen name="(dashboard)/finance/profile" options={{ title: "Profile & Permissions" }} />
-
-        {/* Alumni Screens */}
-        <Stack.Screen name="(dashboard)/alumni-dashboard" options={{ title: "Alumni Portal" }} />
-        <Stack.Screen name="(dashboard)/alumni/scholarship-history" options={{ title: "Linked Scholarship History" }} />
-        <Stack.Screen name="(dashboard)/alumni/events" options={{ title: "Events & Webinars Board" }} />
-        <Stack.Screen name="(dashboard)/alumni/volunteering" options={{ title: "Volunteering Points Ledger" }} />
-        <Stack.Screen name="(dashboard)/alumni/profile" options={{ title: "Alumni Profile" }} />
 
         {/* Support Role Screens */}
         <Stack.Screen name="(dashboard)/support-dashboard" options={{ title: "Support Console" }} />
@@ -87,6 +72,8 @@ function RootLayoutContent() {
         <Stack.Screen name="(dashboard)/student/student-apply-form" options={{ title: "Apply for Scholarship" }} />
         <Stack.Screen name="(dashboard)/student/student-document-upload" options={{ title: "Document Upload" }} />
         <Stack.Screen name="(dashboard)/student/student-installment-claims" options={{ title: "Installment Claims" }} />
+        <Stack.Screen name="(dashboard)/student/student-resubmission" options={{ title: "Action Required & Resubmit" }} />
+        <Stack.Screen name="(dashboard)/student/student-renewals" options={{ title: "Renewals & Multi-Year" }} />
         <Stack.Screen name="(dashboard)/student/student-application-status" options={{ title: "Application Status" }} />
         <Stack.Screen name="(dashboard)/student/student-notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="(dashboard)/student/student-calendar" options={{ title: "Calendar & Reminders" }} />

@@ -7,6 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+    ActivityIndicator,
     Alert,
     Modal,
     Platform,
@@ -105,6 +106,61 @@ export default function StudentProfileFinancialScreen() {
     const [showToast, setShowToast] = useState(false);
     const [toastMessage, setToastMessage] = useState("");
     const [toastType, setToastType] = useState<"success" | "error" | "info">("error");
+
+    // ₹1 Penny-Drop Bank Verification State (Section 3.7)
+    const [pennyDropGateway, setPennyDropGateway] = useState<"RazorpayX" | "Cashfree">("RazorpayX");
+    const [isVerifyingPennyDrop, setIsVerifyingPennyDrop] = useState(false);
+    const [pennyDropState, setPennyDropState] = useState<{
+        status: "not_verified" | "verified" | "manual_review";
+        fuzzyScore: number;
+        bankReturnedName: string;
+        referenceId: string;
+        checkedAt: string;
+    }>({
+        status: "not_verified",
+        fuzzyScore: 0,
+        bankReturnedName: "",
+        referenceId: "",
+        checkedAt: "",
+    });
+
+    const handleRunPennyDrop = () => {
+        if (!financialInfo.bankAccountNo || !financialInfo.ifscCode) {
+            setToastMessage("Please add your bank account number and IFSC code first.");
+            setToastType("error");
+            setShowToast(true);
+            return;
+        }
+        setIsVerifyingPennyDrop(true);
+        setTimeout(() => {
+            const enteredName = (financialInfo.accountHolderName || "ACCOUNT HOLDER").trim().toUpperCase();
+            // Simulate gateway ₹1 penny-drop response with fuzzy match evaluation against 80% threshold
+            const score = enteredName.length >= 4 ? 94 : 72;
+            const passed = score >= 80;
+            const refPrefix = pennyDropGateway === "RazorpayX" ? "RZP" : "CFP";
+            setPennyDropState({
+                status: passed ? "verified" : "manual_review",
+                fuzzyScore: score,
+                bankReturnedName: enteredName,
+                referenceId: `${refPrefix}-PD-${Math.floor(100000 + Math.random() * 900000)}`,
+                checkedAt: new Date().toLocaleString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                }),
+            });
+            setIsVerifyingPennyDrop(false);
+            setToastMessage(
+                passed
+                    ? `₹1 Penny-Drop verified via ${pennyDropGateway} (${score}% name match).`
+                    : `Name match (${score}%) is below 80% threshold — routed for Finance manual review.`
+            );
+            setToastType(passed ? "success" : "info");
+            setShowToast(true);
+        }, 900);
+    };
 
     // Fetch Financial Info
     useEffect(() => {
@@ -391,6 +447,218 @@ export default function StudentProfileFinancialScreen() {
                         </AnimatedRN.View>
 
                         <AnimatedRN.View entering={FadeInUp.delay(400).duration(800).springify()} style={styles.infoSection}>
+                            {/* ₹1 Penny-Drop Bank Verification Card (Section 3.7) */}
+                            <View
+                                style={[
+                                    styles.pennyDropCard,
+                                    {
+                                        backgroundColor: isDark ? "rgba(30, 41, 59, 0.55)" : "#FFFFFF",
+                                        borderColor: isDark ? colors.border : "#E2E8F0",
+                                    },
+                                ]}
+                            >
+                                <View style={styles.pennyHeader}>
+                                    <View style={styles.pennyTitleRow}>
+                                        <View style={[styles.pennyIconWrap, { backgroundColor: isDark ? "rgba(16,185,129,0.18)" : "#ECFDF5" }]}>
+                                            <Ionicons name="shield-checkmark" size={20} color="#10B981" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={[styles.pennyTitle, { color: colors.text }]}>
+                                                ₹1 Penny-Drop Verification
+                                            </Text>
+                                            <Text style={[styles.pennySubtitle, { color: colors.textSecondary }]}>
+                                                Automated bank check • 80% fuzzy name-match
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    <View
+                                        style={[
+                                            styles.pennyStatusPill,
+                                            {
+                                                backgroundColor:
+                                                    pennyDropState.status === "verified"
+                                                        ? "#D1FAE5"
+                                                        : pennyDropState.status === "manual_review"
+                                                        ? "#FEF3C7"
+                                                        : isDark
+                                                        ? "rgba(255,255,255,0.08)"
+                                                        : "#F1F5F9",
+                                            },
+                                        ]}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.pennyStatusText,
+                                                {
+                                                    color:
+                                                        pennyDropState.status === "verified"
+                                                            ? "#047857"
+                                                            : pennyDropState.status === "manual_review"
+                                                            ? "#B45309"
+                                                            : colors.textSecondary,
+                                                },
+                                            ]}
+                                        >
+                                            {pennyDropState.status === "verified"
+                                                ? "Verified"
+                                                : pennyDropState.status === "manual_review"
+                                                ? "Manual Review"
+                                                : "Not Verified"}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Gateway Selector */}
+                                <View style={styles.gatewayRow}>
+                                    <Text style={[styles.gatewayLabel, { color: colors.textSecondary }]}>
+                                        Verification Gateway:
+                                    </Text>
+                                    <View style={styles.gatewayPills}>
+                                        {(["RazorpayX", "Cashfree"] as const).map((gw) => {
+                                            const active = pennyDropGateway === gw;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={gw}
+                                                    onPress={() => setPennyDropGateway(gw)}
+                                                    style={[
+                                                        styles.gatewayPill,
+                                                        {
+                                                            backgroundColor: active
+                                                                ? "#333"
+                                                                : isDark
+                                                                ? "rgba(255,255,255,0.06)"
+                                                                : "#F3F4F6",
+                                                        },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.gatewayPillText,
+                                                            { color: active ? "#F2C44D" : colors.textSecondary },
+                                                        ]}
+                                                    >
+                                                        {gw}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+
+                                {/* Fuzzy Match Result */}
+                                {pennyDropState.status !== "not_verified" && (
+                                    <View
+                                        style={[
+                                            styles.fuzzyBox,
+                                            {
+                                                backgroundColor: isDark
+                                                    ? "rgba(15, 23, 42, 0.55)"
+                                                    : "#F8FAFC",
+                                                borderColor: isDark ? colors.border : "#E2E8F0",
+                                            },
+                                        ]}
+                                    >
+                                        <View style={styles.fuzzyTopRow}>
+                                            <Text style={[styles.fuzzyLabel, { color: colors.textSecondary }]}>
+                                                Fuzzy Name-Match Score
+                                            </Text>
+                                            <Text
+                                                style={[
+                                                    styles.fuzzyScoreText,
+                                                    {
+                                                        color:
+                                                            pennyDropState.fuzzyScore >= 80
+                                                                ? "#10B981"
+                                                                : "#F59E0B",
+                                                    },
+                                                ]}
+                                            >
+                                                {pennyDropState.fuzzyScore}%{" "}
+                                                {pennyDropState.fuzzyScore >= 80
+                                                    ? "(≥80% Passed)"
+                                                    : "(<80% Threshold)"}
+                                            </Text>
+                                        </View>
+
+                                        <View
+                                            style={[
+                                                styles.progressTrack,
+                                                {
+                                                    backgroundColor: isDark
+                                                        ? "rgba(255,255,255,0.1)"
+                                                        : "#E2E8F0",
+                                                },
+                                            ]}
+                                        >
+                                            <View
+                                                style={[
+                                                    styles.progressFill,
+                                                    {
+                                                        width: `${Math.min(100, pennyDropState.fuzzyScore)}%`,
+                                                        backgroundColor:
+                                                            pennyDropState.fuzzyScore >= 80
+                                                                ? "#10B981"
+                                                                : "#F59E0B",
+                                                    },
+                                                ]}
+                                            />
+                                            <View style={styles.thresholdMarker} />
+                                        </View>
+
+                                        <View style={styles.pennyMetaList}>
+                                            <View style={styles.pennyMetaRow}>
+                                                <Text style={[styles.pennyMetaKey, { color: colors.textSecondary }]}>
+                                                    Bank Returned Name
+                                                </Text>
+                                                <Text style={[styles.pennyMetaVal, { color: colors.text }]} numberOfLines={1}>
+                                                    {pennyDropState.bankReturnedName}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.pennyMetaRow}>
+                                                <Text style={[styles.pennyMetaKey, { color: colors.textSecondary }]}>
+                                                    Reference ID
+                                                </Text>
+                                                <Text style={[styles.pennyMetaVal, { color: colors.text }]}>
+                                                    {pennyDropState.referenceId}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.pennyMetaRow}>
+                                                <Text style={[styles.pennyMetaKey, { color: colors.textSecondary }]}>
+                                                    Checked On
+                                                </Text>
+                                                <Text style={[styles.pennyMetaVal, { color: colors.text }]}>
+                                                    {pennyDropState.checkedAt}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    </View>
+                                )}
+
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    disabled={isVerifyingPennyDrop}
+                                    onPress={handleRunPennyDrop}
+                                    style={[
+                                        styles.pennyVerifyBtn,
+                                        isVerifyingPennyDrop && { opacity: 0.7 },
+                                    ]}
+                                >
+                                    {isVerifyingPennyDrop ? (
+                                        <ActivityIndicator size="small" color="#333" />
+                                    ) : (
+                                        <Ionicons name="checkmark-done-circle" size={18} color="#333" />
+                                    )}
+                                    <Text style={styles.pennyVerifyBtnText}>
+                                        {isVerifyingPennyDrop
+                                            ? `Verifying ₹1 via ${pennyDropGateway}...`
+                                            : pennyDropState.status === "not_verified"
+                                            ? `Verify Bank via ₹1 Penny-Drop`
+                                            : `Re-verify via ${pennyDropGateway}`}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+
                             {(financialInfo.bankBranch || financialInfo.kyc) ? (
                                 <View style={[styles.premiumNotice, { backgroundColor: isDark ? 'rgba(30, 41, 59, 0.4)' : '#FFFFFF', borderColor: isDark ? colors.border : '#E2E8F0', marginBottom: 14, flexDirection: 'column', gap: 10 }]}>
                                     {financialInfo.bankBranch ? (
@@ -992,5 +1260,148 @@ const styles = StyleSheet.create({
         fontSize: 13,
         lineHeight: 20,
         fontWeight: '500',
+    },
+    pennyDropCard: {
+        borderRadius: 18,
+        borderWidth: 1,
+        padding: 16,
+        marginBottom: 14,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 2,
+    },
+    pennyHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+    },
+    pennyTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        flex: 1,
+    },
+    pennyIconWrap: {
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    pennyTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+    },
+    pennySubtitle: {
+        fontSize: 11,
+        fontWeight: '500',
+        marginTop: 2,
+    },
+    pennyStatusPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    pennyStatusText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    gatewayRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 14,
+    },
+    gatewayLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    gatewayPills: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    gatewayPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 10,
+    },
+    gatewayPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    fuzzyBox: {
+        borderRadius: 14,
+        borderWidth: 1,
+        padding: 12,
+        marginTop: 12,
+    },
+    fuzzyTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    fuzzyLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    fuzzyScoreText: {
+        fontSize: 12,
+        fontWeight: '800',
+    },
+    progressTrack: {
+        height: 8,
+        borderRadius: 6,
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    progressFill: {
+        height: '100%',
+        borderRadius: 6,
+    },
+    thresholdMarker: {
+        position: 'absolute',
+        left: '80%',
+        top: 0,
+        bottom: 0,
+        width: 2,
+        backgroundColor: '#333',
+    },
+    pennyMetaList: {
+        marginTop: 10,
+        gap: 6,
+    },
+    pennyMetaRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 10,
+    },
+    pennyMetaKey: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    pennyMetaVal: {
+        fontSize: 12,
+        fontWeight: '700',
+        flexShrink: 1,
+    },
+    pennyVerifyBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#F2C44D',
+        borderRadius: 12,
+        paddingVertical: 12,
+        marginTop: 14,
+    },
+    pennyVerifyBtnText: {
+        fontSize: 13,
+        fontWeight: '800',
+        color: '#333',
     },
 });

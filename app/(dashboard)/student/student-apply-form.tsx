@@ -1,4 +1,5 @@
 import { AppHeader, Button, CustomTextInput, Toast } from "@/components";
+import OcrPrefillCard from "@/components/OcrPrefillCard";
 import { useTheme } from "@/context/ThemeContext";
 import { DropdownData, getAcademicDetails, getDropdownDefinitions, getScholarshipDetails, getUserProfile, submitApplication, type AcademicDetailItem } from "@/utils/api";
 import { Ionicons } from "@expo/vector-icons";
@@ -227,6 +228,13 @@ export default function ApplyFormScreen() {
   });
 
   const watchedMajor = watch("major");
+  const watchedGpa = watch("gpa");
+  const watchedFinancial = watch("financial");
+  const watchedFullName = watch("fullName");
+  const watchedInstitution = watch("institution");
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
   const isSchoolFromForm = useMemo(() => {
     return [
       "10th Grade (Secondary)",
@@ -234,6 +242,174 @@ export default function ApplyFormScreen() {
       "12th Grade (Higher Secondary)"
     ].includes(watchedMajor);
   }, [watchedMajor]);
+
+  // Live Eligibility Rules Check (Section 3.3 — Block vs Review-Flag)
+  const eligibilityResult = useMemo(() => {
+    const checks: {
+      id: string;
+      label: string;
+      status: "pass" | "review" | "block" | "pending";
+      message: string;
+    }[] = [];
+
+    // 1. Academic Cut-off Rule (Min 60% hard block, 60-64.9% review flag)
+    const gpaNum = watchedGpa ? parseFloat(String(watchedGpa).replace(/[^0-9.]/g, "")) : NaN;
+    if (!watchedGpa || Number.isNaN(gpaNum)) {
+      checks.push({
+        id: "academic",
+        label: "Academic Cut-off (Min 60%)",
+        status: "pending",
+        message: "Enter percentage in Academic Info to check cut-off.",
+      });
+    } else if (gpaNum < 60) {
+      checks.push({
+        id: "academic",
+        label: "Academic Cut-off (Min 60%)",
+        status: "block",
+        message: `${gpaNum}% is below the 60% minimum cut-off — application blocked.`,
+      });
+    } else if (gpaNum < 65) {
+      checks.push({
+        id: "academic",
+        label: "Academic Cut-off (Min 60%)",
+        status: "review",
+        message: `${gpaNum}% is borderline (60–64.9%) — flagged for Back Office review.`,
+      });
+    } else {
+      checks.push({
+        id: "academic",
+        label: "Academic Cut-off (Min 60%)",
+        status: "pass",
+        message: `${gpaNum}% meets the academic eligibility requirement.`,
+      });
+    }
+
+    // 2. Annual Family Income Cap (<= 2.5L pass, 2.5L-3.5L review flag, > 3.5L block)
+    const incomeMatches = watchedFinancial
+      ? String(watchedFinancial).replace(/,/g, "").match(/\d{4,8}/)
+      : null;
+    const incomeNum = incomeMatches ? parseInt(incomeMatches[0], 10) : NaN;
+    if (!watchedFinancial || Number.isNaN(incomeNum)) {
+      checks.push({
+        id: "income",
+        label: "Family Income Cap (≤ ₹2,50,000)",
+        status: "pending",
+        message: "Mention annual family income (₹) in Family / Income step.",
+      });
+    } else if (incomeNum > 350000) {
+      checks.push({
+        id: "income",
+        label: "Family Income Cap (≤ ₹2,50,000)",
+        status: "block",
+        message: `₹${incomeNum.toLocaleString("en-IN")} exceeds ₹3,50,000 max limit — blocked.`,
+      });
+    } else if (incomeNum > 250000) {
+      checks.push({
+        id: "income",
+        label: "Family Income Cap (≤ ₹2,50,000)",
+        status: "review",
+        message: `₹${incomeNum.toLocaleString("en-IN")} is in ₹2.5L–₹3.5L band — flagged for exception review.`,
+      });
+    } else {
+      checks.push({
+        id: "income",
+        label: "Family Income Cap (≤ ₹2,50,000)",
+        status: "pass",
+        message: `₹${incomeNum.toLocaleString("en-IN")} is within the ₹2,50,000 income cap.`,
+      });
+    }
+
+    // 3. Profile Completeness Rule
+    const hasCoreProfile = Boolean(watchedFullName?.trim() && watchedInstitution?.trim());
+    checks.push({
+      id: "profile",
+      label: "Core Identity & Institution",
+      status: hasCoreProfile ? "pass" : "pending",
+      message: hasCoreProfile
+        ? "Applicant name and institution verified."
+        : "Fill Personal & Academic details to complete check.",
+    });
+
+    const hasBlock = checks.some((c) => c.status === "block");
+    const hasReview = checks.some((c) => c.status === "review");
+    const status: "eligible" | "review_flag" | "blocked" = hasBlock
+      ? "blocked"
+      : hasReview
+      ? "review_flag"
+      : "eligible";
+
+    return { status, checks };
+  }, [watchedGpa, watchedFinancial, watchedFullName, watchedInstitution]);
+
+  const removeDraftFromIndex = async (sid: string | string[] | undefined) => {
+    if (!sid) return;
+    try {
+      const raw = await AsyncStorage.getItem("ydf_saved_drafts_index");
+      if (!raw) return;
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) {
+        const filtered = list.filter((d: any) => String(d.scholarshipId) !== String(sid));
+        await AsyncStorage.setItem("ydf_saved_drafts_index", JSON.stringify(filtered));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    try {
+      setSavingDraft(true);
+      const uid = userId || "local";
+      const sid = String(scholarshipId || "default");
+      const draftKey = `draft_application_${uid}_${sid}`;
+      const nowLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      await AsyncStorage.setItem(
+        draftKey,
+        JSON.stringify({ values: getValues(), step: stepIndex, savedAt: nowLabel })
+      );
+
+      // Update global drafts index for My Applications resume list
+      const rawIndex = await AsyncStorage.getItem("ydf_saved_drafts_index");
+      const existing: any[] = rawIndex ? JSON.parse(rawIndex) : [];
+      const nextEntry = {
+        scholarshipId: sid,
+        title: scholarship?.title || scholarship?.fullname || `Scholarship #${sid}`,
+        stepIndex,
+        stepTitle: STEPS[stepIndex]?.title || "Personal Details",
+        savedAt: nowLabel,
+      };
+      const updated = [
+        nextEntry,
+        ...existing.filter((item) => String(item.scholarshipId) !== sid),
+      ];
+      await AsyncStorage.setItem("ydf_saved_drafts_index", JSON.stringify(updated));
+
+      setDraftSavedAt(nowLabel);
+      setToast({
+        visible: true,
+        message: "Draft saved! Resume anytime from My Applications.",
+        type: "success",
+      });
+    } catch {
+      setToast({ visible: true, message: "Could not save draft.", type: "error" });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleClearDraft = async () => {
+    try {
+      const uid = userId || "local";
+      const sid = String(scholarshipId || "default");
+      await AsyncStorage.removeItem(`draft_application_${uid}_${sid}`);
+      await removeDraftFromIndex(sid);
+      setDraftSavedAt(null);
+      setToast({ visible: true, message: "Saved draft cleared.", type: "info" });
+    } catch {
+      // ignore
+    }
+  };
 
   // Filter options based on search query
   const filteredOptions = useMemo(() => {
@@ -593,6 +769,17 @@ export default function ApplyFormScreen() {
 
   const onSubmit = handleSubmit(
     async (values) => {
+      if (eligibilityResult.status === "blocked") {
+        const blockMsg =
+          eligibilityResult.checks.find((c) => c.status === "block")?.message ||
+          "Eligibility criteria not met.";
+        Alert.alert(
+          "Application Blocked (Eligibility Rule)",
+          `${blockMsg}\n\nPlease review the Eligibility Rules Feedback card before submitting.`
+        );
+        return;
+      }
+
       setIsSubmitLoading(true);
       try {
 
@@ -635,6 +822,7 @@ export default function ApplyFormScreen() {
             const draftKey = `draft_application_${userId}_${scholarshipId}`;
             await AsyncStorage.removeItem(draftKey);
           }
+          await removeDraftFromIndex(scholarshipId);
 
           // Delay redirect to show toast
           setTimeout(() => {
@@ -787,7 +975,197 @@ export default function ApplyFormScreen() {
         <ScrollView ref={scrollRef} style={styles.scrollView} contentContainerStyle={{ paddingBottom: 200, paddingTop: 20 }} showsVerticalScrollIndicator={false}>
           <Stepper />
 
+          {/* Save & Resume Draft Bar (Section 3.1) */}
+          <View
+            style={[
+              styles.draftBar,
+              {
+                backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+                borderColor: isDark ? "#333333" : "#E5E7EB",
+              },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+              <Ionicons
+                name={draftSavedAt ? "cloud-done-outline" : "bookmark-outline"}
+                size={18}
+                color={draftSavedAt ? "#16A34A" : colors.primary}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.draftTitle, { color: colors.text }]}>
+                  {draftSavedAt ? `Draft Saved at ${draftSavedAt}` : "Save & Resume Anytime"}
+                </Text>
+                <Text style={[styles.draftSub, { color: colors.textSecondary }]}>
+                  Step {stepIndex + 1}/{STEPS.length} • {STEPS[stepIndex]?.title}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {draftSavedAt && (
+                <TouchableOpacity
+                  onPress={handleClearDraft}
+                  style={[styles.draftClearBtn, { borderColor: colors.border }]}
+                >
+                  <Ionicons name="trash-outline" size={14} color={colors.textSecondary} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={handleSaveDraft}
+                disabled={savingDraft}
+                style={[styles.draftSaveBtn, { backgroundColor: colors.primary }]}
+              >
+                <Ionicons name="save-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.draftSaveBtnText}>
+                  {savingDraft ? "Saving..." : "Save Draft"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Live Eligibility Rules Feedback Card (Section 3.3) */}
+          <View
+            style={[
+              styles.eligibilityCard,
+              {
+                backgroundColor:
+                  eligibilityResult.status === "blocked"
+                    ? isDark ? "#2A1515" : "#FEF2F2"
+                    : eligibilityResult.status === "review_flag"
+                    ? isDark ? "#262015" : "#FFFBEB"
+                    : isDark ? "#1E1E1E" : "#FFFFFF",
+                borderColor:
+                  eligibilityResult.status === "blocked"
+                    ? "#DC262666"
+                    : eligibilityResult.status === "review_flag"
+                    ? "#F59E0B66"
+                    : isDark ? "#333333" : "#E5E7EB",
+              },
+            ]}
+          >
+            <View style={styles.eligHeader}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <Ionicons
+                  name={
+                    eligibilityResult.status === "blocked"
+                      ? "close-circle"
+                      : eligibilityResult.status === "review_flag"
+                      ? "warning"
+                      : "shield-checkmark"
+                  }
+                  size={18}
+                  color={
+                    eligibilityResult.status === "blocked"
+                      ? "#DC2626"
+                      : eligibilityResult.status === "review_flag"
+                      ? "#D97706"
+                      : "#16A34A"
+                  }
+                />
+                <Text style={[styles.eligTitle, { color: colors.text }]}>
+                  Eligibility Rules Check
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.eligPill,
+                  {
+                    backgroundColor:
+                      eligibilityResult.status === "blocked"
+                        ? "#DC262622"
+                        : eligibilityResult.status === "review_flag"
+                        ? "#F59E0B22"
+                        : "#16A34A22",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.eligPillText,
+                    {
+                      color:
+                        eligibilityResult.status === "blocked"
+                          ? "#DC2626"
+                          : eligibilityResult.status === "review_flag"
+                          ? "#B45309"
+                          : "#15803D",
+                    },
+                  ]}
+                >
+                  {eligibilityResult.status === "blocked"
+                    ? "BLOCKED"
+                    : eligibilityResult.status === "review_flag"
+                    ? "REVIEW FLAG"
+                    : "ELIGIBLE"}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.eligChecksList}>
+              {eligibilityResult.checks.map((chk) => {
+                const iconName =
+                  chk.status === "block"
+                    ? "close-circle-outline"
+                    : chk.status === "review"
+                    ? "alert-circle-outline"
+                    : chk.status === "pass"
+                    ? "checkmark-circle-outline"
+                    : "ellipse-outline";
+                const iconColor =
+                  chk.status === "block"
+                    ? "#DC2626"
+                    : chk.status === "review"
+                    ? "#D97706"
+                    : chk.status === "pass"
+                    ? "#16A34A"
+                    : colors.textSecondary;
+
+                return (
+                  <View key={chk.id} style={styles.eligCheckRow}>
+                    <Ionicons name={iconName as any} size={15} color={iconColor} style={{ marginTop: 1 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.eligCheckLabel, { color: colors.text }]}>
+                        {chk.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.eligCheckMsg,
+                          {
+                            color:
+                              chk.status === "block"
+                                ? "#DC2626"
+                                : chk.status === "review"
+                                ? "#B45309"
+                                : colors.textSecondary,
+                          },
+                        ]}
+                      >
+                        {chk.message}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
           <View style={styles.formContainer}>
+            {(currentStepKey === "personal" || currentStepKey === "academic" || currentStepKey === "family") && (
+              <OcrPrefillCard
+                mode="apply-form"
+                existingName={getValues("fullName")}
+                onConfirmPrefill={({ fields }) => {
+                  if (fields.fullName) setValue("fullName", fields.fullName, { shouldValidate: true });
+                  if (fields.studentId) setValue("studentId", fields.studentId, { shouldValidate: true });
+                  if (fields.institution) setValue("institution", fields.institution, { shouldValidate: true });
+                  if (fields.gpa) setValue("gpa", fields.gpa, { shouldValidate: true });
+                  if (fields.financial) setValue("financial", fields.financial, { shouldValidate: true });
+                  Alert.alert(
+                    "OCR Prefill Applied",
+                    "Confirmed OCR fields have been auto-filled into your scholarship application form."
+                  );
+                }}
+              />
+            )}
             {currentStepKey === "personal" && (
               <Section>
                 <Controller control={control} name="fullName" render={({ field: { onChange, value, onBlur } }) => (
@@ -1674,6 +2052,93 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     lineHeight: 20,
+  },
+  draftBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+  },
+  draftTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  draftSub: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  draftSaveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  draftSaveBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  draftClearBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  eligibilityCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  eligHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+    gap: 8,
+  },
+  eligTitle: {
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  eligPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  eligPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  eligChecksList: {
+    gap: 7,
+  },
+  eligCheckRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 7,
+  },
+  eligCheckLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  eligCheckMsg: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 1,
   },
 
 });

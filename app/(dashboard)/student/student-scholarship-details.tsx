@@ -1,4 +1,5 @@
 import { AppHeader, Button } from "@/components";
+import FiveStageStatusTracker from "@/components/FiveStageStatusTracker";
 import Toast from "@/components/Toast";
 import { useTheme } from "@/context/ThemeContext";
 import { bookmarkScholarship, getScholarshipDetails } from "@/utils/api";
@@ -608,6 +609,35 @@ export default function ScholarshipDetailsScreen() {
                 </View>
               )}
             </View>
+          </View>
+        )}
+
+        {/* 5-STAGE LIVE STATUS TIMELINE TRACKER (Sections 2 & 3.2) */}
+        {!isNotApplied && (
+          <View style={styles.sectionContainer}>
+            <FiveStageStatusTracker
+              status={scholarship.application_status}
+              step={scholarship.application_step}
+              progressPercent={scholarship.application_progress ?? scholarship.progress_percent}
+              submittedDate={
+                scholarship.application?.submitted_at
+                  ? new Date(scholarship.application.submitted_at).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : undefined
+              }
+              updatedDate={
+                scholarship.application?.updated_at
+                  ? new Date(scholarship.application.updated_at).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : undefined
+              }
+            />
           </View>
         )}
 
